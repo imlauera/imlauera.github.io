@@ -55,8 +55,8 @@
   
   <div class="audio-player">
     <p class="audio-label">Escuchar este artículo</p>
-    <audio controls preload="metadata" src="https://archive.org/download/imlauer-blog-audio-post-freebsd-instalation-3f57dc11/post-freebsd-instalation-f89fc22689.mp3"></audio>
-    <p class="audio-meta"><a href="https://archive.org/download/imlauer-blog-audio-post-freebsd-instalation-3f57dc11/post-freebsd-instalation-f89fc22689.mp3">Descargar MP3</a> · <a href="https://archive.org/details/imlauer-blog-audio-post-freebsd-instalation-3f57dc11">Ver en Internet Archive</a></p>
+    <audio controls preload="metadata" src="https://archive.org/download/imlauer-blog-audio-post-freebsd-instalation-3f57dc11/post-freebsd-instalation-1ac7dd44fc.mp3"></audio>
+    <p class="audio-meta"><a href="https://archive.org/download/imlauer-blog-audio-post-freebsd-instalation-3f57dc11/post-freebsd-instalation-1ac7dd44fc.mp3">Descargar MP3</a> · <a href="https://archive.org/details/imlauer-blog-audio-post-freebsd-instalation-3f57dc11">Ver en Internet Archive</a></p>
   </div>
   
   
@@ -111,8 +111,8 @@ ifconfig (para comprobar)
 <pre tabindex="0"><code>ifconfig_bge0=&#34;inet 10.148.86.14 netmask 255.255.248.0&#34;
 defaultrouter=&#34;10.148.86.1&#34;
 wlans_bwn0=&#34;wlan0&#34;
-ifconfig_wlan=&#34;WPA DHCP&#34;
-</code></pre><p>Ejecutamos <code>wpa_passphrase tucontraseña_de_wifi &gt;&gt; /etc/wpa_supplicant.conf</code></p>
+ifconfig_wlan0=&#34;WPA DHCP&#34;
+</code></pre><p>Ejecutamos <code>wpa_passphrase &quot;tu_ssid&quot; &quot;tucontraseña_de_wifi&quot; &gt;&gt; /etc/wpa_supplicant.conf</code></p>
 <pre tabindex="0"><code>service netif restart (me acuerdo cuando ejecutaba este comando y me daba un panic)
 ifconfig
 </code></pre><h3 id="ssh-se-queda-colgado-en-login-interactivo">SSH se queda colgado en login interactivo</h3>
@@ -233,7 +233,390 @@ EndSection
 </span></span><span style="display:flex;"><span>ifconfig <span style="color:#e6db74">&#34;</span>$IFACE<span style="color:#e6db74">&#34;</span>
 </span></span><span style="display:flex;"><span>echo <span style="color:#e6db74">&#39;--- wpa_cli status ---&#39;</span>
 </span></span><span style="display:flex;"><span>wpa_cli -i <span style="color:#e6db74">&#34;</span>$IFACE<span style="color:#e6db74">&#34;</span> status
-</span></span></code></pre></div>
+</span></span></code></pre></div><hr>
+<h2 id="networking-y-wifi-en-freebsd">Networking y WiFi en FreeBSD</h2>
+<h3 id="cómo-funciona-la-red-en-freebsd-modelo-mental">Cómo funciona la red en FreeBSD (modelo mental)</h3>
+<p>En Linux estás acostumbrado a que <code>wlan0</code>/<code>wlp2s0</code> sea la interfaz y que NetworkManager haga todo. En FreeBSD hay capas separadas:</p>
+<ol>
+<li><strong>Interfaz física</strong>: el driver expone <code>iwm0</code>, <code>iwlwifi0</code>, <code>rtwn0</code>, <code>ath0</code>, etc. No se configura directamente.</li>
+<li><strong>Interfaz lógica <code>wlan</code></strong>: se crea un clon (<code>wlan0</code>) encima de la física. Ahí se configura SSID, canal, modo e IP.</li>
+<li><strong><code>wpa_supplicant</code></strong>: autentica WPA/WPA2 y maneja el roaming entre redes.</li>
+<li><strong><code>dhclient</code></strong>: pide IP por DHCP (o configurás IP estática).</li>
+<li><strong>Ruta por defecto + <code>/etc/resolv.conf</code></strong>: deciden por dónde sale el tráfico y qué DNS usás.</li>
+</ol>
+<p>Ethernet y WiFi pueden estar <code>UP</code> al mismo tiempo, cada uno con su IP. Tener WiFi asociado <strong>no</strong> desconecta el Ethernet ni cambia la ruta por defecto. Por eso después de conectarte al WiFi podés seguir saliendo por el cable.</p>
+<h3 id="identificar-el-hardware">Identificar el hardware</h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>pciconf -lv | grep -B3 -A3 -i network
+</span></span><span style="display:flex;"><span>usbconfig list
+</span></span><span style="display:flex;"><span>sysctl net.wlan.devices
+</span></span><span style="display:flex;"><span>dmesg | grep -iE <span style="color:#e6db74">&#39;wlan|wireless|iwl|iwm|iwn|ath|rtw|rtwn|run|urtwn&#39;</span>
+</span></span><span style="display:flex;"><span>kldstat | grep -iE <span style="color:#e6db74">&#39;if_|wlan&#39;</span>
+</span></span><span style="display:flex;"><span>ifconfig
+</span></span></code></pre></div><p><code>pciconf</code> muestra vendor/device. Si el dispositivo aparece como <code>none4@pci0:...</code>, el kernel lo ve pero <strong>ningún driver se le pegó</strong>. Si aparece <code>iwlwifi0@pci0:...</code>, el driver ya está.</p>
+<p><code>sysctl net.wlan.devices</code> lista los dispositivos wireless registrados (por ejemplo <code>iwm0 iwlwifi0</code>). Es la forma rápida de saber qué <code>wlandev</code> podés usar.</p>
+<h3 id="drivers-nativos-vs-linuxkpi">Drivers: nativos vs LinuxKPI</h3>
+<table>
+	<thead>
+			<tr>
+					<th>Driver</th>
+					<th>Hardware típico</th>
+					<th>Notas</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td><code>iwm</code></td>
+					<td>Intel 7260/7265/8260/9260</td>
+					<td>nativo, estable</td>
+			</tr>
+			<tr>
+					<td><code>iwn</code></td>
+					<td>Intel Centrino viejos</td>
+					<td>nativo</td>
+			</tr>
+			<tr>
+					<td><code>iwx</code></td>
+					<td>Intel AX200/AX201/AX210</td>
+					<td>según versión</td>
+			</tr>
+			<tr>
+					<td><code>iwlwifi</code></td>
+					<td>Intel modernos (AX200/AX210 y otros)</td>
+					<td>portado de Linux (LinuxKPI), firmware aparte</td>
+			</tr>
+			<tr>
+					<td><code>ath</code></td>
+					<td>Atheros</td>
+					<td>nativo</td>
+			</tr>
+			<tr>
+					<td><code>rtwn</code></td>
+					<td>Realtek RTL8xxx PCIe/USB</td>
+					<td>nativo</td>
+			</tr>
+			<tr>
+					<td><code>rtw88</code>/<code>rtw89</code></td>
+					<td>Realtek modernos</td>
+					<td>portados de Linux, firmware aparte</td>
+			</tr>
+			<tr>
+					<td><code>run</code>/<code>urtwn</code></td>
+					<td>Ralink/Realtek USB</td>
+					<td>nativo</td>
+			</tr>
+	</tbody>
+</table>
+<p>No memorices la tabla: buscá tu <code>vendor:device</code> en <a href="https://bsd-hardware.info">https://bsd-hardware.info</a>, mirá <code>man 4 &lt;driver&gt;</code> o el wiki de FreeBSD.</p>
+<p>Cargar un driver a mano para probar:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>kldload if_iwlwifi
+</span></span><span style="display:flex;"><span>dmesg | tail -30
+</span></span><span style="display:flex;"><span>kldstat | grep iwlwifi
+</span></span></code></pre></div><p>Si el driver es el correcto, <code>dmesg</code> muestra el chip y, si hay firmware, <code>successfully loaded firmware image ...</code>.</p>
+<p>Para que se cargue solo en cada boot:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>sysrc kld_list<span style="color:#f92672">+=</span><span style="color:#e6db74">&#34;if_iwlwifi&#34;</span>
+</span></span></code></pre></div><p>No conviene cargar estos drivers desde <code>/boot/loader.conf</code>; el lugar correcto es <code>kld_list</code> en <code>rc.conf</code>. Para <code>iwlwifi</code>, <code>devmatch</code> puede auto-cargarlo si está habilitado, pero <code>kld_list</code> explícito no falla.</p>
+<h3 id="buscar-e-instalar-firmware">Buscar e instalar firmware</h3>
+<p>Los drivers nativos (<code>iwm</code>, <code>iwn</code>, <code>ath</code>, <code>rtwn</code>, etc.) suelen tener el firmware en la base. Los LinuxKPI (<code>iwlwifi</code>, <code>rtw88</code>, <code>rtw89</code>) lo necesitan como paquete.</p>
+<p><code>fwget</code> existe desde FreeBSD 14.0; desde 14.2/14.3 el firmware de <code>iwlwifi</code>/<code>rtw</code> se movió a ports, así que es la forma recomendada. Detecta el hardware PCI e instala el paquete correcto:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>fwget -n     <span style="color:#75715e"># solo muestra qué falta (dry-run)</span>
+</span></span><span style="display:flex;"><span>fwget        <span style="color:#75715e"># instala lo necesario</span>
+</span></span></code></pre></div><p>Salida típica:</p>
+<pre tabindex="0"><code>Needed firmware packages: &#39;wifi-firmware-iwlwifi-kmod-22000 wifi-firmware-iwlwifi-kmod-9000&#39;
+</code></pre><p>Después reiniciás (o descargás/recargás el módulo) y revisás <code>dmesg</code>.</p>
+<p>Si querés buscar a mano:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>pkg search wifi-firmware
+</span></span><span style="display:flex;"><span>pkg install wifi-firmware-kmod                 <span style="color:#75715e"># meta paquete con muchos</span>
+</span></span><span style="display:flex;"><span>pkg install wifi-firmware-iwlwifi-kmod-22000   <span style="color:#75715e"># flavor específico para tu chip</span>
+</span></span><span style="display:flex;"><span>pkg install wifi-firmware-rtw88-kmod           <span style="color:#75715e"># Realtek rtw88</span>
+</span></span><span style="display:flex;"><span>pkg install wifi-firmware-rtw89-kmod           <span style="color:#75715e"># Realtek rtw89</span>
+</span></span></code></pre></div><p><code>fwget</code> solo cubre PCI; si tu adaptador es USB, buscá el paquete con <code>pkg search</code> y fijate en <code>dmesg</code> qué firmware falta.</p>
+<h3 id="crear-la-interfaz-wlan0">Crear la interfaz <code>wlan0</code></h3>
+<p>Una vez que el driver está cargado y hay firmware:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>ifconfig wlan create wlandev iwlwifi0
+</span></span><span style="display:flex;"><span>ifconfig
+</span></span></code></pre></div><p>Eso crea <code>wlan0</code> apuntando a <code>iwlwifi0</code>. Para que exista en cada arranque:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>sysrc wlans_iwlwifi0<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;wlan0&#34;</span>
+</span></span></code></pre></div><p>Si querés un nombre distinto, cambialo ahí (<code>wlans_iwlwifi0=&quot;wifi0&quot;</code>). Para país/región (importante para canales de 5 GHz y DFS):</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>ifconfig wlan0 country AR regdomain FCC
+</span></span><span style="display:flex;"><span>sysrc create_args_wlan0<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;country AR regdomain FCC&#34;</span>
+</span></span></code></pre></div><p>Los valores válidos de <code>regdomain</code> están en <code>/etc/regdomain.xml</code>; si no sabés cuál usar, probá primero sin regdomain y, si no ves canales altos, ajustalo. Si la interfaz queda &ldquo;busy&rdquo;:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>ifconfig wlan0 destroy
+</span></span><span style="display:flex;"><span>ifconfig wlan create wlandev iwlwifi0
+</span></span></code></pre></div><h3 id="escanear-redes-y-conectarse-wpa2">Escanear redes y conectarse (WPA2)</h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>ifconfig wlan0 up
+</span></span><span style="display:flex;"><span>ifconfig wlan0 scan
+</span></span><span style="display:flex;"><span>ifconfig wlan0 list scan
+</span></span></code></pre></div><p><code>list scan</code> muestra SSID, BSSID, canal, potencia y <code>CAPS</code> (<code>RSN</code> = WPA2, <code>WPA</code> = WPA1).</p>
+<p>El archivo de configuración es <code>/etc/wpa_supplicant.conf</code>. Un esqueleto:</p>
+<pre tabindex="0"><code>ctrl_interface=/var/run/wpa_supplicant
+eapol_version=1
+ap_scan=1
+fast_reauth=1
+
+network={
+    ssid=&#34;MiRed&#34;
+    psk=&#34;mi_password&#34;
+}
+</code></pre><p>Generar el bloque con la PSK hasheada (sin dejar la contraseña en texto plano):</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>wpa_passphrase <span style="color:#e6db74">&#34;MiRed&#34;</span> <span style="color:#e6db74">&#34;mi_password&#34;</span> | grep -v <span style="color:#e6db74">&#39;#psk=&#39;</span> &gt;&gt; /etc/wpa_supplicant.conf
+</span></span><span style="display:flex;"><span>chmod <span style="color:#ae81ff">600</span> /etc/wpa_supplicant.conf
+</span></span></code></pre></div><p>Luego:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>wpa_cli -i wlan0 reconfigure
+</span></span><span style="display:flex;"><span>wpa_cli -i wlan0 status
+</span></span><span style="display:flex;"><span>dhclient wlan0
+</span></span><span style="display:flex;"><span>ifconfig wlan0
+</span></span></code></pre></div><p><code>status</code> tiene que decir <code>wpa_state=COMPLETED</code> y <code>ifconfig</code> debe mostrar <code>status: associated</code> y una <code>inet</code>.</p>
+<p>Para que quede persistente en <code>rc.conf</code>:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>sysrc ifconfig_wlan0<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;WPA SYNCDHCP&#34;</span>
+</span></span></code></pre></div><p><code>SYNCDHCP</code> espera a que termine el DHCP en el boot; <code>DHCP</code> lo hace en background.</p>
+<p><strong>WPA3/SAE</strong>: al momento de escribir esto, el stack <code>net80211</code> de FreeBSD no soporta SAE como cliente. Si tu red es <strong>solo WPA3</strong>, no vas a poder conectarte; configurá el router en modo WPA2 o WPA2/WPA3 mixto.</p>
+<h3 id="cambiar-de-red-wifi">Cambiar de red WiFi</h3>
+<h4 id="opción-a-wpa_cli-interactivo-rápido-sin-tocar-archivos">Opción A: <code>wpa_cli</code> interactivo (rápido, sin tocar archivos)</h4>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>wpa_cli -i wlan0
+</span></span></code></pre></div><p>Dentro:</p>
+<pre tabindex="0"><code>&gt; status
+&gt; scan
+&gt; scan_results
+&gt; add_network
+&gt; set_network 0 ssid &#34;OtraRed&#34;
+&gt; set_network 0 psk &#34;otro_password&#34;
+&gt; enable_network 0
+&gt; select_network 0
+&gt; save_config
+&gt; quit
+</code></pre><p><code>save_config</code> escribe en <code>/etc/wpa_supplicant.conf</code> (necesitás root). Si querés agregar la red sin desconectarte de la actual, usá <code>add_network</code> + <code>enable_network</code> y dejá que <code>wpa_supplicant</code> elija por prioridad.</p>
+<p>Comandos útiles:</p>
+<pre tabindex="0"><code>&gt; list_networks
+&gt; set_network 0 priority 10
+&gt; set_network 0 autoconnect 1
+&gt; disable_network 1
+&gt; remove_network 2
+&gt; save_config
+&gt; reconfigure
+&gt; disconnect
+</code></pre><h4 id="opción-b-editar-wpa_supplicantconf-varias-redes-prioridad">Opción B: editar <code>wpa_supplicant.conf</code> (varias redes, prioridad)</h4>
+<p>Podés tener varios bloques <code>network={}</code> y dejar que elija solo:</p>
+<pre tabindex="0"><code>ctrl_interface=/var/run/wpa_supplicant
+ap_scan=1
+
+network={
+    ssid=&#34;Casa&#34;
+    psk=...
+    priority=10
+}
+
+network={
+    ssid=&#34;Trabajo&#34;
+    psk=...
+    priority=5
+}
+
+network={
+    ssid=&#34;Cafeteria&#34;
+    key_mgmt=NONE
+    priority=1
+}
+</code></pre><p><code>priority</code> más alto gana cuando hay varias disponibles. Para red abierta usá <code>key_mgmt=NONE</code>; para red oculta agregá <code>scan_ssid=1</code>.</p>
+<p>Después de editar:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>wpa_cli -i wlan0 reconfigure
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># o</span>
+</span></span><span style="display:flex;"><span>service wpa_supplicant restart
+</span></span><span style="display:flex;"><span>dhclient wlan0
+</span></span></code></pre></div><p>Si cambiás de red y querés forzar la nueva:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>wpa_cli -i wlan0 list_networks
+</span></span><span style="display:flex;"><span>wpa_cli -i wlan0 select_network &lt;id&gt;
+</span></span></code></pre></div><h4 id="opción-c-red-abierta-sin-wpa_supplicant">Opción C: red abierta sin wpa_supplicant</h4>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>ifconfig wlan0 ssid <span style="color:#e6db74">&#34;RedAbierta&#34;</span>
+</span></span><span style="display:flex;"><span>dhclient wlan0
+</span></span></code></pre></div><h3 id="ruta-por-defecto-y-dns">Ruta por defecto y DNS</h3>
+<p>Este es el punto que faltaba: <strong>asociarse al WiFi no cambia la salida a Internet</strong>. Mirá:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>netstat -rn -f inet
+</span></span><span style="display:flex;"><span>route -n get default
+</span></span><span style="display:flex;"><span>cat /etc/resolv.conf
+</span></span></code></pre></div><p>Si ves <code>default ... em0</code> (o el nombre de tu Ethernet), el tráfico sigue saliendo por el cable. Para pasar todo al WiFi necesitás el gateway de esa red:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>grep -i routers /var/db/dhclient.leases.wlan0
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># o mirá la segunda default si dhclient la agregó</span>
+</span></span><span style="display:flex;"><span>netstat -rn -f inet | grep default
+</span></span></code></pre></div><p>Y cambiás la default:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>route change default 192.168.0.1
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># si no te deja:</span>
+</span></span><span style="display:flex;"><span>route delete default
+</span></span><span style="display:flex;"><span>route add default 192.168.0.1
+</span></span></code></pre></div><p>Los DNS: <code>dhclient wlan0</code> normalmente reescribe <code>/etc/resolv.conf</code> con los DNS de la red WiFi. Si no lo hizo, editá <code>/etc/resolv.conf</code> a mano.</p>
+<p>Si querés dejar de usar el Ethernet del todo:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>ifconfig em0 down
+</span></span></code></pre></div><p><strong>Aviso</strong>: si estás conectado por SSH sobre el Ethernet, cambiar la default route te va a cortar la sesión (las respuestas salen por el WiFi). Hacelo desde consola física/IPMI o preparate para reconectar por la IP de <code>wlan0</code>. Si querés SSH por Ethernet y solo Internet por WiFi, necesitás policy routing (<code>setfib</code>, <code>pf route-to</code>), no alcanza con <code>route</code>.</p>
+<h3 id="existe-un-nmtui-en-freebsd">¿Existe un <code>nmtui</code> en FreeBSD?</h3>
+<p>No. FreeBSD no usa NetworkManager ni tiene un <code>nmtui</code> nativo. Lo más parecido:</p>
+<table>
+	<thead>
+			<tr>
+					<th>Herramienta</th>
+					<th>Tipo</th>
+					<th>Instalación</th>
+					<th>Comentario</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td><code>wpa_cli</code></td>
+					<td>CLI interactivo</td>
+					<td>base</td>
+					<td>Lo que ya tenés; hace scan, connect, forget, prioridad</td>
+			</tr>
+			<tr>
+					<td><code>wutil</code> / <code>wutui</code></td>
+					<td>CLI + TUI</td>
+					<td><code>pkg install wutil</code></td>
+					<td>Proyecto GSoC 2025, lo más parecido a <code>nmtui</code></td>
+			</tr>
+			<tr>
+					<td><code>networkmgr</code></td>
+					<td>GUI GTK3</td>
+					<td><code>pkg install networkmgr</code></td>
+					<td>El gestor de GhostBSD; anda bien en XFCE/MATE</td>
+			</tr>
+			<tr>
+					<td><code>wpa_gui</code></td>
+					<td>GUI Qt</td>
+					<td><code>pkg install wpa_supplicant_gui</code></td>
+					<td>Frontend oficial de <code>wpa_supplicant</code></td>
+			</tr>
+			<tr>
+					<td><code>bsdconfig</code> / <code>bsdinstall</code></td>
+					<td>TUI instalador</td>
+					<td>base</td>
+					<td>Configuración básica, no roaming</td>
+			</tr>
+			<tr>
+					<td><code>wifibox</code></td>
+					<td>VM Linux en bhyve</td>
+					<td><code>pkg install wifibox</code></td>
+					<td>Último recurso si el driver nativo no anda</td>
+			</tr>
+	</tbody>
+</table>
+<h4 id="wutui-lo-más-cercano-a-nmtui"><code>wutui</code> (lo más cercano a <code>nmtui</code>)</h4>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>pkg install wutil
+</span></span><span style="display:flex;"><span>wutui -c /var/run/wpa_supplicant/wlan0
+</span></span></code></pre></div><p>Te muestra estado, redes conocidas y resultados de scan; con <code>c</code> conectás, <code>d</code> desconectás, <code>f</code> olvidás, <code>a</code> autoconnect, <code>Ctrl-A</code>/<code>Ctrl-X</code> prioridad. El CLI es <code>wutil</code> (<code>wutil scan</code>, <code>wutil connect &quot;SSID&quot; password</code>, etc.).</p>
+<h4 id="networkmgr-gui"><code>networkmgr</code> (GUI)</h4>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>pkg install networkmgr
+</span></span><span style="display:flex;"><span>pw groupmod wheel -m $USER   <span style="color:#75715e"># el usuario debe estar en wheel</span>
+</span></span><span style="display:flex;"><span>networkmgr
+</span></span></code></pre></div><p>Trae su propio archivo en <code>/usr/local/etc/sudoers.d/networkmgr</code>. En XFCE se agrega al panel o a las aplicaciones de inicio. Es lo que usa GhostBSD.</p>
+<h4 id="wpa_gui-qt"><code>wpa_gui</code> (Qt)</h4>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>pkg install wpa_supplicant_gui
+</span></span><span style="display:flex;"><span>wpa_gui
+</span></span></code></pre></div><p>Necesita que <code>wpa_supplicant</code> esté corriendo con <code>ctrl_interface</code> configurado.</p>
+<p><code>bsdconfig</code> no es un reemplazo de <code>nmtui</code>: sirve para configurar interfaces, IP, DNS y servicios, pero no escanea ni administra redes WiFi como NetworkManager.</p>
+<h3 id="troubleshooting">Troubleshooting</h3>
+<p>Checklist rápido:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>ifconfig wlan0
+</span></span><span style="display:flex;"><span>wpa_cli -i wlan0 status
+</span></span><span style="display:flex;"><span>wpa_cli -i wlan0 scan_results
+</span></span><span style="display:flex;"><span>sysctl net.wlan.devices
+</span></span><span style="display:flex;"><span>kldstat | grep -iE <span style="color:#e6db74">&#39;iwl|iwm|iwx|rtw|ath|rtwn&#39;</span>
+</span></span><span style="display:flex;"><span>pciconf -lv | grep -B3 -A3 -i network
+</span></span><span style="display:flex;"><span>dmesg | tail -50
+</span></span><span style="display:flex;"><span>tail -50 /var/log/messages
+</span></span><span style="display:flex;"><span>route -n get default
+</span></span><span style="display:flex;"><span>cat /etc/resolv.conf
+</span></span></code></pre></div><p>Problemas comunes:</p>
+<ul>
+<li><strong><code>none4@pci...</code> en <code>pciconf</code></strong>: no hay driver. Cargá el módulo correcto (<code>kldload if_...</code>).</li>
+<li><strong><code>dmesg</code> dice firmware faltante</strong>: <code>fwget</code> o <code>pkg install wifi-firmware-...</code> y reiniciá.</li>
+<li><strong><code>ifconfig: SIOCS80211: Device busy</code></strong>: <code>ifconfig wlan0 destroy</code> y volvé a crear.</li>
+<li><strong><code>status: no carrier</code></strong>: no está asociado; revisá SSID/PSK y <code>wpa_cli status</code>.</li>
+<li><strong>Asociado pero sin IP</strong>: <code>dhclient wlan0</code>; revisá que el DHCP del router funcione.</li>
+<li><strong>Asociado y con IP pero sin Internet</strong>: la default route o el DNS siguen apuntando al Ethernet.</li>
+<li><strong>No veo canales de 5 GHz</strong>: país/regdomain mal configurado.</li>
+<li><strong><code>wpa_cli</code> no conecta al socket</strong>: <code>wpa_supplicant</code> no está corriendo o el <code>ctrl_interface</code> no coincide (<code>/var/run/wpa_supplicant/wlan0</code>).</li>
+<li><strong>La red es WPA3-only</strong>: no soportado por <code>net80211</code>; usá WPA2 o mixto.</li>
+<li><strong><code>wlan0</code> no existe después de reiniciar</strong>: falta <code>wlans_&lt;driver0&gt;=&quot;wlan0&quot;</code> en <code>rc.conf</code>.</li>
+</ul>
+<h3 id="ejemplo-de-configuración-persistente">Ejemplo de configuración persistente</h3>
+<p><code>/etc/rc.conf</code>:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span><span style="color:#75715e"># WiFi</span>
+</span></span><span style="display:flex;"><span>wlans_iwlwifi0<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;wlan0&#34;</span>
+</span></span><span style="display:flex;"><span>ifconfig_wlan0<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;WPA SYNCDHCP&#34;</span>
+</span></span><span style="display:flex;"><span>create_args_wlan0<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;country AR regdomain FCC&#34;</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># Ethernet (opcional)</span>
+</span></span><span style="display:flex;"><span>ifconfig_em0<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;DHCP&#34;</span>
+</span></span></code></pre></div><p><code>/etc/wpa_supplicant.conf</code> (modo 600):</p>
+<pre tabindex="0"><code>ctrl_interface=/var/run/wpa_supplicant
+ap_scan=1
+fast_reauth=1
+
+network={
+    ssid=&#34;Casa&#34;
+    psk=...
+    priority=10
+}
+
+network={
+    ssid=&#34;Trabajo&#34;
+    psk=...
+    priority=5
+}
+</code></pre><p>Con eso, en cada boot se crea <code>wlan0</code>, se autentica con la red de mayor prioridad disponible y pide IP. Si además querés que el Ethernet no se configure, borrá su línea de <code>rc.conf</code> (o poné <code>ifconfig_em0=&quot;DOWN&quot;</code>).</p>
+<h3 id="tailscale-en-freebsd">Tailscale en FreeBSD</h3>
+<p>Tailscale está en ports como <code>security/tailscale</code> (paquete <code>tailscale</code>), aunque no figure en la página oficial de descargas. Usa una interfaz <code>tun</code> y el daemon <code>tailscaled</code>.</p>
+<h4 id="instalar-y-arrancar">Instalar y arrancar</h4>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>sudo pkg update
+</span></span><span style="display:flex;"><span>sudo pkg install tailscale
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>sudo install -d -o root -g wheel -m <span style="color:#ae81ff">0750</span> /var/db/tailscale
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>sudo kldload if_tun
+</span></span><span style="display:flex;"><span>sudo sysrc kld_list<span style="color:#f92672">+=</span><span style="color:#e6db74">&#34;if_tun&#34;</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>sudo sysrc tailscaled_enable<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;YES&#34;</span>
+</span></span><span style="display:flex;"><span>sudo service tailscaled start
+</span></span></code></pre></div><p><code>tailscaled</code> tiene que correr como root. Si al arrancar imprime una URL de login, abrila en el navegador y autorizá el equipo.</p>
+<h4 id="autenticar-y-verificar">Autenticar y verificar</h4>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>sudo tailscale up
+</span></span><span style="display:flex;"><span>tailscale status
+</span></span><span style="display:flex;"><span>tailscale ip -4
+</span></span><span style="display:flex;"><span>tailscale ping otro-equipo
+</span></span></code></pre></div><p><code>tailscale up</code> es el equivalente a <code>tailscale login</code>; la IP asignada está en el rango <code>100.x.y.z</code>. Para desconectar sin desautenticar: <code>tailscale down</code>; para cerrar sesión: <code>tailscale logout</code>.</p>
+<h4 id="persistencia-y-opciones">Persistencia y opciones</h4>
+<p>El servicio queda habilitado con <code>tailscaled_enable=&quot;YES&quot;</code>. Variables útiles en <code>rc.conf</code>:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span><span style="color:#75715e"># SSH por identidad de Tailscale</span>
+</span></span><span style="display:flex;"><span>tailscaled_up_args<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;--ssh&#34;</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># anunciar como exit node</span>
+</span></span><span style="display:flex;"><span>tailscaled_exitnode_enable<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;YES&#34;</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># logs en /var/log/messages</span>
+</span></span><span style="display:flex;"><span>tailscaled_syslog_output_enable<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;YES&#34;</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># puerto / interfaz</span>
+</span></span><span style="display:flex;"><span>tailscaled_port<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;41641&#34;</span>
+</span></span><span style="display:flex;"><span>tailscaled_tun_dev<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;tailscale0&#34;</span>
+</span></span></code></pre></div><p>Aplicar cambios:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>sudo service tailscaled restart
+</span></span></code></pre></div><p>Para exit node además hay que habilitar forwarding y aprobarlo en la consola de Tailscale:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>sudo sysrc gateway_enable<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;YES&#34;</span>
+</span></span><span style="display:flex;"><span>sudo sysctl net.inet.ip.forwarding<span style="color:#f92672">=</span><span style="color:#ae81ff">1</span>
+</span></span><span style="display:flex;"><span>sudo tailscale up --advertise-exit-node   <span style="color:#75715e"># o tailscaled_exitnode_enable=&#34;YES&#34;</span>
+</span></span></code></pre></div><p>Para subnet router:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>sudo tailscale up --advertise-routes<span style="color:#f92672">=</span>192.168.0.0/24
+</span></span></code></pre></div><p>Y aprobar la ruta en la admin console.</p>
+<h4 id="troubleshooting-1">Troubleshooting</h4>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>service tailscaled status
+</span></span><span style="display:flex;"><span>kldstat | grep if_tun
+</span></span><span style="display:flex;"><span>ls -l /dev/tun*
+</span></span><span style="display:flex;"><span>tailscale status
+</span></span><span style="display:flex;"><span>tail -f /var/log/messages
+</span></span></code></pre></div><ul>
+<li>Si <code>tailscaled</code> no arranca, normalmente falta <code>if_tun</code> o <code>/dev/tun*</code>; cargá el módulo y reiniciá.</li>
+<li>Si queda en <code>NeedsLogin</code>, corré <code>tailscale up</code> y abrí la URL.</li>
+<li>Si usás <code>pf</code>/<code>ipfw</code>, permití <code>tailscale0</code> y UDP 41641.</li>
+<li>El estado y las claves quedan en <code>/var/db/tailscale</code>; hacé backup si querés conservar la identidad.</li>
+</ul>
+
   </div>
   <section class="comments" aria-label="Comentarios">
   <h2>Comentarios</h2>
