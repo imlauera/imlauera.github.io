@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Instalar NetSurf Framebuffer (netsurf-fb) con SDL en Arch Linux · Imlauer</title>
+  <meta name="description" content="imlauerandres [at] gmail.com">
+  <link rel="canonical" href="https://imlauera.github.io/2026-11-30-instalar-netsurf-fb-archlinux/">
+  <link rel="alternate" type="application/rss+xml" href="https://imlauera.github.io/index.xml" title="Imlauer">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="site-header">
+  <a class="site-title" href="/">Imlauer</a>
+</header>
+
+  <main>
+    
+<article class="post">
+  <h1>Instalar NetSurf Framebuffer (netsurf-fb) con SDL en Arch Linux</h1>
+  <p class="meta">
+    <time datetime="2026-11-30">2026-11-30</time>
+    <span class="tags"> · <a href="/tags/archlinux/">archlinux</a>, <a href="/tags/netsurf/">netsurf</a>, <a href="/tags/framebuffer/">framebuffer</a>, <a href="/tags/sdl/">sdl</a></span>
+  </p>
+  
+  
+    
+    
+      
+        
+      
+    
+  
+  
+  
+  
+    
+      
+    
+  
+  
+  
+  
+    
+  
+  
+  
+  
+  
+  
+  <section class="tts-reader" data-tts-reader>
+  <p class="audio-label">Leer en voz alta (navegador)</p>
+  <div class="tts-controls">
+    <button type="button" data-tts-play>Leer</button>
+    <button type="button" data-tts-pause disabled>Pausar</button>
+    <button type="button" data-tts-stop disabled>Detener</button>
+    <label class="tts-rate">Velocidad
+      <input type="range" min="0.75" max="2" step="0.05" value="1" data-tts-rate>
+      <span data-tts-rate-value>1.00x</span>
+    </label>
+    <label class="tts-voice">Voz
+      <select data-tts-voice></select>
+    </label>
+  </div>
+  <p class="audio-meta" data-tts-status>Listo para leer.</p>
+  <p class="audio-meta">Usa la voz del navegador (Web Speech API). Para descargar MP3, usá el reproductor/descarga cuando esté disponible.</p>
+</section>
+
+  <div class="content">
+    <p><code>netsurf-fb</code> no está en los repositorios oficiales de Arch: hay que compilarlo desde AUR. En el camino aparecieron tres problemas concretos:</p>
+<ol>
+<li>Los servidores oficiales de NetSurf (<code>download.netsurf-browser.org</code> y <code>source.netsurf-browser.org</code>) no respondían: <code>curl: (28) Connection timed out</code>.</li>
+<li><code>libnsfb</code> no compilaba el surface <code>sdl</code> porque en Arch el paquete viejo <code>sdl</code> (SDL 1.2) ya no existe.</li>
+<li>Aun compilando SDL, <code>libnsfb</code> quedaba sin enlazar contra la biblioteca y fallaba con <code>undefined symbol: SDL_RemoveTimer</code>.</li>
+</ol>
+<p>Esta es la receta que funcionó.</p>
+<h2 id="1-instalar-la-capa-de-compatibilidad-sdl-12">1. Instalar la capa de compatibilidad SDL 1.2</h2>
+<p>En Arch, SDL 1.2 se reemplazó por <code>sdl12-compat</code>, que provee <code>sdl</code> y su archivo <code>pkg-config</code>.</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>sudo pacman -S sdl12-compat
+</span></span><span style="display:flex;"><span>pkg-config --modversion sdl
+</span></span><span style="display:flex;"><span>pkg-config --libs sdl
+</span></span></code></pre></div><h2 id="2-descargar-las-fuentes-desde-github">2. Descargar las fuentes desde GitHub</h2>
+<p>Los tags oficiales están espejados en GitHub, así que se pueden bajar desde ahí cuando el sitio de NetSurf no responde.</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>mkdir -p ~/netsurf-build
+</span></span><span style="display:flex;"><span>cd ~/netsurf-build
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>curl -fL -o netsurf-3.11-src.tar.gz <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  https://codeload.github.com/netsurf-browser/netsurf/tar.gz/refs/tags/release/3.11
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>curl -fL -o libnsfb-0.2.2.tar.gz <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  https://codeload.github.com/netsurf-browser/libnsfb/tar.gz/refs/tags/release/0.2.2
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>sha256sum netsurf-3.11-src.tar.gz libnsfb-0.2.2.tar.gz
+</span></span></code></pre></div><p>Los checksums que obtuve fueron:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-text" data-lang="text"><span style="display:flex;"><span>380f5bd7ec5cb51746b38a14de86b0a40d6fe9f1fee3261f904c0e099d1483b9  netsurf-3.11-src.tar.gz
+</span></span><span style="display:flex;"><span>015437fb258256ec082f0c2b2475ea751b0275fd4d6f243f638c5dbd4f100764  libnsfb-0.2.2.tar.gz
+</span></span></code></pre></div><h2 id="3-compilar-libnsfb-con-el-surface-sdl">3. Compilar <code>libnsfb</code> con el surface SDL</h2>
+<p>Se descomprimen las fuentes:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>tar -xzf libnsfb-0.2.2.tar.gz
+</span></span><span style="display:flex;"><span>cd libnsfb-release-0.2.2
+</span></span></code></pre></div><p>El <code>Makefile</code> detecta SDL con <code>pkg-config</code>, pero solo agrega las banderas de compilación. Para que la biblioteca quede enlazada contra SDL hay que pasarle también las bibliotecas al enlazador:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>export LDFLAGS<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;</span>$LDFLAGS<span style="color:#e6db74"> </span><span style="color:#66d9ef">$(</span>pkg-config --libs sdl<span style="color:#66d9ef">)</span><span style="color:#e6db74">&#34;</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>make PREFIX<span style="color:#f92672">=</span>/usr COMPONENT_TYPE<span style="color:#f92672">=</span>lib-shared
+</span></span><span style="display:flex;"><span>sudo make PREFIX<span style="color:#f92672">=</span>/usr COMPONENT_TYPE<span style="color:#f92672">=</span>lib-shared install
+</span></span><span style="display:flex;"><span>sudo ldconfig
+</span></span></code></pre></div><p>Verificación:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>ldd /usr/lib/libnsfb.so.0 | grep -i sdl
+</span></span></code></pre></div><p>Debe aparecer algo como:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-text" data-lang="text"><span style="display:flex;"><span>libSDL-1.2.so.0 =&gt; /usr/lib/libSDL-1.2.so.0
+</span></span></code></pre></div><p>Si esa línea no aparece, NetSurf va a fallar con <code>undefined symbol: SDL_RemoveTimer</code>.</p>
+<h2 id="4-compilar-netsurf-fb">4. Compilar <code>netsurf-fb</code></h2>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>cd ~/netsurf-build
+</span></span><span style="display:flex;"><span>tar -xzf netsurf-3.11-src.tar.gz
+</span></span><span style="display:flex;"><span>cd netsurf-release-3.11
+</span></span><span style="display:flex;"><span>make PREFIX<span style="color:#f92672">=</span>/usr TARGET<span style="color:#f92672">=</span>framebuffer
+</span></span><span style="display:flex;"><span>sudo make PREFIX<span style="color:#f92672">=</span>/usr TARGET<span style="color:#f92672">=</span>framebuffer install
+</span></span><span style="display:flex;"><span>sudo ldconfig
+</span></span></code></pre></div><p>El frontend framebuffer necesita las dependencias habituales de NetSurf (<code>libdom</code>, <code>libcss</code>, <code>libhubbub</code>, <code>libnsbmp</code>, <code>libnsgif</code>, <code>libsvgtiny</code>, <code>libutf8proc</code>, <code>nsgenbind</code>, etc.). En una instalación desde AUR se resuelven solas; acá se asume que ya están instaladas.</p>
+<h2 id="5-verificar-los-surfaces-disponibles">5. Verificar los surfaces disponibles</h2>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>netsurf-fb -f foo
+</span></span></code></pre></div><p>La salida debe listar <code>sdl</code>:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-text" data-lang="text"><span style="display:flex;"><span>netsurf-fb: Valid surface names are:
+</span></span><span style="display:flex;"><span>netsurf-fb: wld
+</span></span><span style="display:flex;"><span>netsurf-fb: x
+</span></span><span style="display:flex;"><span>netsurf-fb: sdl
+</span></span><span style="display:flex;"><span>netsurf-fb: ram
+</span></span></code></pre></div><h2 id="6-ejecutarlo">6. Ejecutarlo</h2>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>netsurf-fb -f sdl -w <span style="color:#ae81ff">1366</span> -h <span style="color:#ae81ff">768</span> https://webmoderna.neocities.org/
+</span></span></code></pre></div><p>Si SDL diera problemas, también se puede probar el surface X11:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>netsurf-fb -f x -w <span style="color:#ae81ff">1366</span> -h <span style="color:#ae81ff">768</span> https://webmoderna.neocities.org/
+</span></span></code></pre></div><h2 id="notas">Notas</h2>
+<ul>
+<li>No reemplacé <code>libjpeg-turbo</code>: el paquete AUR de NetSurf pide <code>libjpeg</code>, pero <code>libjpeg-turbo</code> ya provee esa funcionalidad.</li>
+<li>Los tests upstream de NetSurf fallaban en <code>nsurl</code> por un caso de <code>assert</code> (<code>Test timeout expired, expected signal 6</code>). Se pueden omitir para instalar el binario.</li>
+<li>Si se usa <code>yay</code>, conviene revisar que no vuelva a descargar los <code>PKGBUILD</code> originales y pise los parches locales. En esta instalación compilé las copias parcheadas por separado con <code>makepkg</code>.</li>
+</ul>
+
+  </div>
+  <section class="comments" aria-label="Comentarios">
+  <h2>Comentarios</h2>
+  <script src="https://giscus.app/client.js"
+    data-repo="imlauera/giscus"
+    data-repo-id="R_kgDOV5a80w"
+    data-category="General"
+    data-category-id="DIC_kwDOV5a8084DL1K7"
+    data-mapping="pathname"
+    data-strict="0"
+    data-reactions-enabled="1"
+    data-emit-metadata="0"
+    data-input-position="bottom"
+    data-theme="preferred_color_scheme"
+    data-lang="es"
+    crossorigin="anonymous"
+    async>
+  </script>
+</section>
+</article>
+
+  </main>
+  <footer class="site-footer">
+  <a href="/acerca/">acerca</a> · <a href="/servicios/">servicios</a> ·
+  <a href="/index.xml">rss</a> · 
+  <a href="https://github.com/imlauera/">github</a>
+</footer>
+
+  
+  <script src="/js/tts-reader.js" defer></script>
+  
+  
+</body>
+</html>
