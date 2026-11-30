@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Audio Bluetooth en FreeBSD 15: por qué no te suena el auricular (y qué hacer) · Imlauer</title>
+  <meta name="description" content="imlauerandres [at] gmail.com">
+  <link rel="canonical" href="https://imlauera.github.io/post/2026-11-29-audio-bluetooth-freebsd/">
+  <link rel="alternate" type="application/rss+xml" href="https://imlauera.github.io/index.xml" title="Imlauer">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="site-header">
+  <a class="site-title" href="/">Imlauer</a>
+</header>
+
+  <main>
+    
+<article class="post">
+  <h1>Audio Bluetooth en FreeBSD 15: por qué no te suena el auricular (y qué hacer)</h1>
+  <p class="meta">
+    <time datetime="2026-11-29">2026-11-29</time>
+    <span class="tags"> · <a href="/tags/freebsd/">freebsd</a>, <a href="/tags/bluetooth/">bluetooth</a>, <a href="/tags/audio/">audio</a>, <a href="/tags/oss/">oss</a>, <a href="/tags/archlinux/">archlinux</a>, <a href="/tags/jails/">jails</a></span>
+  </p>
+  
+  
+    
+    
+      
+        
+          
+        
+      
+    
+  
+  
+  
+  
+    
+      
+        
+          
+        
+      
+    
+  
+  
+  
+  
+    
+  
+  
+  
+  
+  <div class="audio-player">
+    <p class="audio-label">Escuchar este artículo</p>
+    <audio controls preload="metadata" src="https://archive.org/download/imlauer-blog-audio-post-2026-11-29-audio-bluetooth-freebsd-b06e8e76/post-2026-11-29-audio-bluetooth-freebsd-8bed80ba03.mp3"></audio>
+    <p class="audio-meta"><a href="https://archive.org/download/imlauer-blog-audio-post-2026-11-29-audio-bluetooth-freebsd-b06e8e76/post-2026-11-29-audio-bluetooth-freebsd-8bed80ba03.mp3">Descargar MP3</a> · <a href="https://archive.org/details/imlauer-blog-audio-post-2026-11-29-audio-bluetooth-freebsd-b06e8e76">Ver en Internet Archive</a></p>
+  </div>
+  
+  
+  
+  <section class="tts-reader" data-tts-reader>
+  <p class="audio-label">Leer en voz alta (navegador)</p>
+  <div class="tts-controls">
+    <button type="button" data-tts-play>Leer</button>
+    <button type="button" data-tts-pause disabled>Pausar</button>
+    <button type="button" data-tts-stop disabled>Detener</button>
+    <label class="tts-rate">Velocidad
+      <input type="range" min="0.75" max="2" step="0.05" value="1" data-tts-rate>
+      <span data-tts-rate-value>1.00x</span>
+    </label>
+    <label class="tts-voice">Voz
+      <select data-tts-voice></select>
+    </label>
+  </div>
+  <p class="audio-meta" data-tts-status>Listo para leer.</p>
+  <p class="audio-meta">Usa la voz del navegador (Web Speech API). Para descargar MP3, usá el reproductor/descarga cuando esté disponible.</p>
+</section>
+
+  <div class="content">
+    <p>Vengo de ArchLinux y mi reflejo cuando conecto un auricular es: prender el
+Bluetooth, <code>bluetoothctl connect MAC</code>, y ya aparece el sink en PipeWire.
+En FreeBSD eso <strong>no existe</strong>. Y no es que esté mal: es otro modelo. Después de
+pelear un rato con un SOUL-B100 que se conectaba pero nunca sonaba, escribo
+lo que aprendí para no volver a perder el tiempo.</p>
+<p>Spoiler: el audio normal andaba siempre. El Bluetooth &ldquo;de datos&rdquo; también.
+Lo que no anduvo fue A2DP con este auricular, y <strong>un jail no lo arregla</strong>.</p>
+<h2 id="1-el-cambio-de-modelo-mental">1. El cambio de modelo mental</h2>
+<table>
+	<thead>
+			<tr>
+					<th>Arch / systemd</th>
+					<th>FreeBSD 15</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td><code>systemctl --user enable --now pipewire wireplumber</code></td>
+					<td>OSS en base: <code>/dev/dsp</code>, <code>mixer</code></td>
+			</tr>
+			<tr>
+					<td><code>pactl list sinks</code></td>
+					<td><code>cat /dev/sndstat</code></td>
+			</tr>
+			<tr>
+					<td><code>alsactl store</code></td>
+					<td><code>sysrc mixer_enable=YES</code></td>
+			</tr>
+			<tr>
+					<td>BlueZ + <code>bluetoothctl</code></td>
+					<td>Netgraph: <code>ng_ubt</code>, <code>ng_hci</code>, <code>ng_l2cap</code> + <code>hccontrol</code>, <code>hcsecd</code>, <code>sdpd</code></td>
+			</tr>
+			<tr>
+					<td><code>bluetoothctl connect</code> cambia el sink</td>
+					<td><code>virtual_oss</code> crea un <code>/dev/dsp.bt</code> y la app lo elige</td>
+			</tr>
+			<tr>
+					<td><code>~/.config/pipewire/...</code></td>
+					<td><code>/etc/bluetooth/hosts</code>, <code>/etc/bluetooth/hcsecd.conf</code>, <code>rc.conf</code></td>
+			</tr>
+	</tbody>
+</table>
+<p>En FreeBSD no hay &ldquo;el servicio de audio&rdquo;. El kernel ya expone el sonido y
+los devices. Vos nada más decidís cuál usar.</p>
+<h2 id="2-lo-que-funciona-sin-instalar-nada">2. Lo que funciona sin instalar nada</h2>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>cat /dev/sndstat
+</span></span></code></pre></div><p>En esta máquina:</p>
+<pre tabindex="0"><code>pcm0: &lt;Realtek ALC283 (Analog 2.0+HP/2.0)&gt; (play/rec) default
+pcm1: &lt;Intel Valleyview2 (HDMI/DP 8ch)&gt; (play)
+</code></pre><p>Volumen y prueba:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>mixer
+</span></span><span style="display:flex;"><span>mixer vol <span style="color:#ae81ff">90</span>
+</span></span><span style="display:flex;"><span>mpv --ao<span style="color:#f92672">=</span>oss archivo.mp3
+</span></span></code></pre></div><p>Si querés HDMI en vez del jack:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>sudo sysctl hw.snd.default_unit<span style="color:#f92672">=</span><span style="color:#ae81ff">1</span>
+</span></span><span style="display:flex;"><span>sudo sysctl hw.snd.default_auto<span style="color:#f92672">=</span><span style="color:#ae81ff">0</span>
+</span></span></code></pre></div><p>Y para que el volumen sobreviva al reinicio:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>sudo sysrc mixer_enable<span style="color:#f92672">=</span>YES
+</span></span><span style="display:flex;"><span>sudo service mixer start
+</span></span></code></pre></div><p>Eso es todo. No hay <code>audio.service</code>, no hay daemon que &ldquo;habilitar&rdquo; para que
+exista <code>/dev/dsp</code>. Si querés PipeWire/Pulse porque una app lo exige, se
+instala aparte (<code>pkg install wireplumber pipewire-spa-oss</code>) y se arranca en
+tu <code>~/.xinitrc</code>, porque acá no hay <code>systemctl --user</code>.</p>
+<h2 id="3-bluetooth-sin-audio-esto-sí-anduvo">3. Bluetooth sin audio (esto sí anduvo)</h2>
+<p>La controladora aparece como <code>ubt0</code>:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>kldstat | grep ng_
+</span></span><span style="display:flex;"><span>sudo service bluetooth start ubt0
+</span></span><span style="display:flex;"><span>sudo hccontrol -n ubt0hci inquiry
+</span></span></code></pre></div><p>El inquiry devolvió tres dispositivos; con <code>Remote_Name_Request</code> se identifica
+cuál es cuál:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>sudo hccontrol -n ubt0hci Remote_Name_Request 1a:58:81:f8:cf:7e
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># Name: SOUL-B100</span>
+</span></span></code></pre></div><p>El asistente de emparejamiento es <code>bluetooth-config</code> (sí, con guion, nada de
+<code>bluetoothctl</code>):</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>sudo bluetooth-config scan -d 1a:58:81:f8:cf:7e -n ubt0
+</span></span><span style="display:flex;"><span>sudo sysrc hcsecd_enable<span style="color:#f92672">=</span>YES bthidd_enable<span style="color:#f92672">=</span>YES sdpd_enable<span style="color:#f92672">=</span>YES
+</span></span><span style="display:flex;"><span>sudo service hcsecd start
+</span></span><span style="display:flex;"><span>sudo service sdpd start
+</span></span></code></pre></div><p>Eso escribe:</p>
+<pre tabindex="0"><code>/etc/bluetooth/hosts:        1a:58:81:f8:cf:7e  SOUL-B100
+/etc/bluetooth/hcsecd.conf:  device { bdaddr 1a:58:81:f8:cf:7e; pin nopin; }
+</code></pre><p>Y con eso mouse/teclado Bluetooth (HID) funcionan normal. El problema empieza
+cuando querés mandar música.</p>
+<h2 id="4-a2dp-en-freebsd-existe-pero-es-artesanal">4. A2DP en FreeBSD: existe, pero es artesanal</h2>
+<p>FreeBSD 15 trae en base <code>virtual_oss</code>, y el paquete <code>virtual_oss_bluetooth</code>
+le agrega el backend AVDTP con codec SBC:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>sudo kldload cuse
+</span></span><span style="display:flex;"><span>sudo sysrc kld_list<span style="color:#f92672">+=</span><span style="color:#e6db74">&#34; cuse&#34;</span>
+</span></span><span style="display:flex;"><span>sudo pkg install virtual_oss_bluetooth
+</span></span><span style="display:flex;"><span>ls -l /usr/local/lib/virtual_oss/voss_bt.so
+</span></span></code></pre></div><p>Detalle importante: <code>virtual_oss</code> tiene un buffer corto para el nombre del
+device. La ruta completa con MAC:</p>
+<pre tabindex="0"><code>/dev/bluetooth/1a:58:81:f8:cf:7e   # 32 caracteres
+</code></pre><p>&hellip;da <code>Device name too long</code>. Hay que usar el <strong>alias</strong> de
+<code>/etc/bluetooth/hosts</code>:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>sudo hccontrol -n ubt0hci Create_Connection 1a:58:81:f8:cf:7e
+</span></span><span style="display:flex;"><span>sudo virtual_oss -B -C <span style="color:#ae81ff">2</span> -c <span style="color:#ae81ff">2</span> -r <span style="color:#ae81ff">48000</span> -b <span style="color:#ae81ff">16</span> -s 4ms <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  -R /dev/null -P /dev/bluetooth/SOUL-B100 -d dsp.bt
+</span></span><span style="display:flex;"><span>ls -l /dev/dsp.bt
+</span></span></code></pre></div><p><code>-P</code> es solo playback (A2DP source); <code>-f</code> sería playback + grabación, pero
+los auriculares comunes no anuncian A2DP source, así que <code>-P</code> es lo correcto.</p>
+<p>Para probar:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>mpv --ao<span style="color:#f92672">=</span>oss --oss-audio-device<span style="color:#f92672">=</span>/dev/dsp.bt archivo.mp3
+</span></span><span style="display:flex;"><span>ffmpeg -f lavfi -i <span style="color:#e6db74">&#39;sine=frequency=440:duration=3&#39;</span> -f oss /dev/dsp.bt
+</span></span></code></pre></div><p>Si tironea, cambiar <code>-s 4ms</code> por <code>-s 100ms</code> y agregar <code>-S</code> (resampleo) y
+<code>-t vdsp.bt.ctl</code>. Y como no hay cambio automático de salida, cada app tiene
+que apuntar a <code>/dev/dsp.bt</code> (en Firefox, <code>AUDIO_DEVICE=/dev/dsp.bt firefox</code>).</p>
+<h2 id="5-lo-que-pasó-con-el-soul-b100-el-caso-real">5. Lo que pasó con el SOUL-B100 (el caso real)</h2>
+<p>Hice todas las combinaciones: encendido, en pairing, con el celular apagado,
+con autenticación forzada, con el tono corto, con el largo. Siempre el mismo
+patrón:</p>
+<table>
+	<thead>
+			<tr>
+					<th>Paso</th>
+					<th>Resultado</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td><code>hccontrol ... inquiry</code></td>
+					<td>aparece <code>SOUL-B100</code> ✅</td>
+			</tr>
+			<tr>
+					<td><code>Create_Connection</code></td>
+					<td>handle 21, <code>Encryption mode: Disabled</code> ✅</td>
+			</tr>
+			<tr>
+					<td><code>sdpcontrol -a MAC browse</code></td>
+					<td>sin respuesta / <code>Host is down</code> ❌</td>
+			</tr>
+			<tr>
+					<td><code>/var/db/hcsecd.keys</code></td>
+					<td>solo la key dummy <code>00:11:22:33:44:55</code> ❌</td>
+			</tr>
+			<tr>
+					<td><code>Write_Authentication_Enable 1</code></td>
+					<td><code>Status: Pairing not allowed [0x18]</code> ❌</td>
+			</tr>
+			<tr>
+					<td>tono a <code>/dev/dsp.bt</code></td>
+					<td>se queda colgado, nunca abre AVDTP ❌</td>
+			</tr>
+	</tbody>
+</table>
+<p>O sea: <strong>conecta en HCI pero nunca empareja ni negocia servicios</strong>. No era el
+PIN (dice <code>nopin</code>), no era el celular (lo apagué), no era la posición del
+auricular (lo puse en pairing varias veces).</p>
+<p>La explicación que encontré en la comunidad FreeBSD es la importante:</p>
+<blockquote>
+<p>El <code>hcsecd</code> de base <strong>no soporta SSP</strong> (Simple Secure Pairing). Los
+auriculares modernos lo exigen. Sin SSP no hay link key real, sin link key
+no hay SDP, y sin SDP no hay AVDTP.</p>
+</blockquote>
+<p>Encima, el adaptador Intel onboard (<code>ubt0</code>) es conocido por dar problemas con
+auriculares; la receta que funciona reportada usa un dongle USB Realtek
+(RTL8761BU) y un daemon alternativo, <code>blued</code>, que sí habla SSP. Ese
+<code>blued</code> <strong>no está en <code>pkg</code> ni en ports en FreeBSD 15.1</strong> (lo confirmé), hay
+que traerlo de upstream y compilarlo. Referencia:
+<a href="https://github.com/cl45h/freebsd-airpods">https://github.com/cl45h/freebsd-airpods</a> y
+<a href="https://jrgsystems.com/posts/2022-09-06-blued/">https://jrgsystems.com/posts/2022-09-06-blued/</a>.</p>
+<p>Conclusión honesta: para este auricular, FreeBSD 15.1 con el stack de base no
+alcanza. No es una flag que falta.</p>
+<h2 id="6-un-jail-para-tener-soporte-de-audio">6. ¿Un jail para tener soporte de audio?</h2>
+<p>Respuesta corta: <strong>para Bluetooth, no. Para OSS, sí pero no aporta nada.</strong></p>
+<p>Un jail comparte el mismo kernel que el host. No tiene BlueZ propio, no tiene
+SSP propio y no tiene netgraph propio:</p>
+<ul>
+<li>Los nodos netgraph (<code>ubt0hci</code>, <code>ng_l2cap</code>) son globales, no se &ldquo;pasan&rdquo; a un jail.</li>
+<li><code>/dev/bluetooth/*</code> lo crea CUSE en el host; tampoco es aislable.</li>
+<li><code>hcsecd</code>, <code>sdpd</code> y <code>virtual_oss</code> necesitan ver el stack global.</li>
+<li>Un <strong>linuxulator jail</strong> tampoco ayuda: la compatibilidad Linux de FreeBSD
+no implementa sockets Bluetooth/BlueZ.</li>
+</ul>
+<p>Lo único que podés hacer con un jail es exponer el OSS de siempre para que
+una app aislada suene:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span><span style="color:#75715e"># /etc/devfs.rules</span>
+</span></span><span style="display:flex;"><span><span style="color:#f92672">[</span>devfsrules_jail_audio<span style="color:#f92672">=</span>10<span style="color:#f92672">]</span>
+</span></span><span style="display:flex;"><span>add path <span style="color:#e6db74">&#39;dsp*&#39;</span> mode <span style="color:#ae81ff">666</span>
+</span></span><span style="display:flex;"><span>add path <span style="color:#e6db74">&#39;mixer*&#39;</span> mode <span style="color:#ae81ff">666</span>
+</span></span></code></pre></div><div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span><span style="color:#75715e"># /etc/jail.conf</span>
+</span></span><span style="display:flex;"><span>devfsruleset<span style="color:#f92672">=</span>10;
+</span></span></code></pre></div><p>Pero eso no te da audio Bluetooth: el mixer y el <code>hw.snd.default_unit</code> siguen
+siendo globales, y el auricular sigue sin emparejar. Es útil para correr un
+navegador &ldquo;enjaulado&rdquo; con sonido, no para solucionar este problema.</p>
+<h3 id="y-una-vm-con-bhyve">¿Y una VM con bhyve?</h3>
+<p>bhyve sí puede darle audio al guest usando el OSS del host:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>bhyve ... -s 5,hda,play<span style="color:#f92672">=</span>/dev/dsp0,rec<span style="color:#f92672">=</span>/dev/dsp0 ...
+</span></span></code></pre></div><p>Pero para que BlueZ dentro de la VM vea el auricular necesitás un controlador
+Bluetooth dentro de la VM. bhyve no hace passthrough genérico de USB (solo
+tablet en xhci); tendrías que pasar un <strong>controlador USB completo</strong> con
+<code>pptdev</code> e IOMMU, o comprar un dongle dedicado. Es bastante más lío que el
+problema que resuelve.</p>
+<h2 id="7-opciones-reales-ordenadas-por-sentido-común">7. Opciones reales, ordenadas por sentido común</h2>
+<ol>
+<li><strong>Dongle USB de audio</strong> (~10 USD). Enchufás, aparece como <code>pcm1</code>, cero
+pairing, <code>mixer vol 90</code> y listo. Lo que yo haría.</li>
+<li><strong>Dongle Bluetooth Realtek + <code>blued</code> + <code>virtual_oss</code> desde source</strong>. Es la
+receta reportada para A2DP moderno en FreeBSD 15. Más trabajo, pero es la
+única que ataca la causa (SSP).</li>
+<li><strong>Otro auricular BT clásico</strong> que anuncie A2DP sink/source. Si con ese
+funciona, confirmás que el SOUL-B100 era el problema.</li>
+<li><strong>VM de Arch con BlueZ</strong> y audio de vuelta al host por red. Funciona, pero
+es una solución con más piezas moviéndose que las anteriores.</li>
+</ol>
+<h2 id="8-limpieza-de-lo-que-dejé">8. Limpieza de lo que dejé</h2>
+<p>Si no vas a seguir probando:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>sudo sysrc hcsecd_enable<span style="color:#f92672">=</span>NO bthidd_enable<span style="color:#f92672">=</span>NO sdpd_enable<span style="color:#f92672">=</span>NO
+</span></span><span style="display:flex;"><span>sudo sysrc kld_list<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;vmm i915kms&#34;</span>
+</span></span><span style="display:flex;"><span>sudo service hcsecd stop
+</span></span><span style="display:flex;"><span>sudo rm -f /dev/dsp.bt
+</span></span><span style="display:flex;"><span>sudo pkill -f virtual_oss
+</span></span></code></pre></div><p><code>/etc/bluetooth/hosts</code> y <code>/etc/bluetooth/hcsecd.conf</code> podés dejarlos; son
+inofensivos y sirven si probás otro auricular.</p>
+<h2 id="9-y-openbsd--netbsd">9. ¿Y OpenBSD / NetBSD?</h2>
+<p>El meme era tentador, pero la realidad es más graciosa todavía.</p>
+<p><strong>OpenBSD</strong> efectivamente no juega: en 5.6 (2014) borraron el stack Bluetooth
+completo. El commit lo decía claro: <em>&ldquo;bluetooth support doesn&rsquo;t work and isn&rsquo;t
+going anywhere&rdquo;</em>. Hoy no hay <code>ubt</code>, no hay <code>bluetoothctl</code>, no hay A2DP. La
+salida que usa la comunidad es un dongle USB que hace el Bluetooth por su
+cuenta (Creative BT-W2/W3, Jabra Link 380): aparece como <code>uaudio</code>, empareja el
+auricular él solo, y el host solo ve audio USB:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>rcctl set sndiod flags <span style="color:#e6db74">&#34;-f rsnd/0 -F rsnd/1&#34;</span>
+</span></span><span style="display:flex;"><span>rcctl restart sndiod
+</span></span><span style="display:flex;"><span>sndioctl output.level<span style="color:#f92672">=</span>+0.05
+</span></span></code></pre></div><p>Hay un daemon userland con A2DP experimental (<code>ijanc/btd</code>, 2026), pero nada
+en base.</p>
+<p><strong>NetBSD</strong>, en cambio, sorprende: tiene A2DP <strong>en base</strong> desde la versión 8 con
+<code>bta2dpd(8)</code> (además de <code>btsco(4)</code> para SCO/manos libres):</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>bta2dpd -a spkr musica.wav
+</span></span><span style="display:flex;"><span>bta2dpd -n -a spkr /dev/pad     <span style="color:#75715e"># con pad(4) para playback estable</span>
+</span></span></code></pre></div><p>Ojo: es SBC nomas, sin micrófono en A2DP, y el Guide todavía no lo documenta
+bien (PR <code>misc/61052</code>, noviembre 2026). Pero la herramienta está.</p>
+<p>Resumen para este auricular en particular:</p>
+<table>
+	<thead>
+			<tr>
+					<th>Sistema</th>
+					<th>A2DP</th>
+					<th>Estado</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td>Arch</td>
+					<td>BlueZ + PipeWire</td>
+					<td>funciona automático</td>
+			</tr>
+			<tr>
+					<td>FreeBSD 15</td>
+					<td><code>virtual_oss_bluetooth</code></td>
+					<td>existe, pero <code>hcsecd</code> sin SSP</td>
+			</tr>
+			<tr>
+					<td>NetBSD</td>
+					<td><code>bta2dpd</code> en base</td>
+					<td>la mejor opción de las BSD</td>
+			</tr>
+			<tr>
+					<td>OpenBSD</td>
+					<td>—</td>
+					<td>removido en 2014; dongle USB o nada</td>
+			</tr>
+	</tbody>
+</table>
+<p>Así que no, FreeBSD no es el peor del grupo. OpenBSD ni siquiera tiene stack al
+cual culpar.</p>
+<blockquote>
+<p><strong>Nota para el lector que viene de Arch (o de creer que FreeBSD gana en todo):</strong>
+en Bluetooth FreeBSD no gana. NetBSD, que suele ser el que todos dan por
+semi-abandonado, tiene <code>bta2dpd(8)</code> en base y un stack con A2DP listo para
+usar. FreeBSD 15.1, en cambio, trae el kernel con los comandos y eventos SSP
+ya implementados (PR <code>265066</code>, commit <code>4ae0fa8</code> con MFC) pero el userspace se
+quedó a mitad del camino: <code>hcsecd</code> sabe responder <code>PIN_Code_Request</code> y
+<code>Link_Key_Request</code>, nunca <code>IO_Capability_Request</code> ni
+<code>User_Confirmation_Request</code>. Por eso un auricular moderno que exige SSP
+termina en <code>Pairing not allowed [0x18]</code> aunque la controladora diga
+<code>&lt;Secure Simple Pairing (Controller Support)&gt;</code>. No es el PIN, ni el celular,
+ni el alias: es un pedazo de daemon que faltó escribir. Se puede escribir
+(un raw HCI socket de ~250 líneas respondiendo Just Works funciona y genera
+una link key real tipo 4), pero el SDP/A2DP posterior sigue sin responder en
+este auricular. O sea: NetBSD tiene mejor soporte Bluetooth que FreeBSD en
+2026. Raro, pero es lo que hay.</p>
+</blockquote>
+<h2 id="cheatsheet-final">Cheatsheet final</h2>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span><span style="color:#75715e">#audio</span>
+</span></span><span style="display:flex;"><span>cat /dev/sndstat
+</span></span><span style="display:flex;"><span>mixer vol <span style="color:#ae81ff">90</span>
+</span></span><span style="display:flex;"><span>sysctl hw.snd.default_unit<span style="color:#f92672">=</span><span style="color:#ae81ff">0</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># bluetooth, ver dispositivos</span>
+</span></span><span style="display:flex;"><span>hccontrol -n ubt0hci inquiry
+</span></span><span style="display:flex;"><span>sdpcontrol -a MAC browse          <span style="color:#75715e"># si calla o dice Host is down -&gt; no hay SDP</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># A2DP</span>
+</span></span><span style="display:flex;"><span>pkg install virtual_oss_bluetooth
+</span></span><span style="display:flex;"><span>virtual_oss -B -C <span style="color:#ae81ff">2</span> -c <span style="color:#ae81ff">2</span> -r <span style="color:#ae81ff">48000</span> -b <span style="color:#ae81ff">16</span> -s 100ms -S <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  -R /dev/null -P /dev/bluetooth/ALIAS -d dsp.bt
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># diagnostico de emparejamiento</span>
+</span></span><span style="display:flex;"><span>strings /var/db/hcsecd.keys        <span style="color:#75715e"># si solo sale 00:11:22:33:44:55 -&gt; no emparejo</span>
+</span></span></code></pre></div><p>Moraleja: documenten todo, pero también sepan cuándo parar. Acá el cuello no
+era la configuración, era el dispositivo y el stack. Y un jail no cambia el
+kernel.</p>
+
+  </div>
+  <section class="comments" aria-label="Comentarios">
+  <h2>Comentarios</h2>
+  <script src="https://giscus.app/client.js"
+    data-repo="imlauera/giscus"
+    data-repo-id="R_kgDOV5a80w"
+    data-category="General"
+    data-category-id="DIC_kwDOV5a8084DL1K7"
+    data-mapping="pathname"
+    data-strict="0"
+    data-reactions-enabled="1"
+    data-emit-metadata="0"
+    data-input-position="bottom"
+    data-theme="preferred_color_scheme"
+    data-lang="es"
+    crossorigin="anonymous"
+    async>
+  </script>
+</section>
+</article>
+
+  </main>
+  <footer class="site-footer">
+  <a href="/acerca/">acerca</a> · <a href="/servicios/">servicios</a> ·
+  <a href="/index.xml">rss</a> · 
+  <a href="https://github.com/imlauera/">github</a>
+</footer>
+
+  
+  <script src="/js/tts-reader.js" defer></script>
+  
+  
+</body>
+</html>

@@ -55,8 +55,8 @@
   
   <div class="audio-player">
     <p class="audio-label">Escuchar este artículo</p>
-    <audio controls preload="metadata" src="https://archive.org/download/imlauer-blog-audio-post-freebsd-instalation-3f57dc11/post-freebsd-instalation-507bf16b87.mp3"></audio>
-    <p class="audio-meta"><a href="https://archive.org/download/imlauer-blog-audio-post-freebsd-instalation-3f57dc11/post-freebsd-instalation-507bf16b87.mp3">Descargar MP3</a> · <a href="https://archive.org/details/imlauer-blog-audio-post-freebsd-instalation-3f57dc11">Ver en Internet Archive</a></p>
+    <audio controls preload="metadata" src="https://archive.org/download/imlauer-blog-audio-post-freebsd-instalation-3f57dc11/post-freebsd-instalation-b74f25e4ea.mp3"></audio>
+    <p class="audio-meta"><a href="https://archive.org/download/imlauer-blog-audio-post-freebsd-instalation-3f57dc11/post-freebsd-instalation-b74f25e4ea.mp3">Descargar MP3</a> · <a href="https://archive.org/details/imlauer-blog-audio-post-freebsd-instalation-3f57dc11">Ver en Internet Archive</a></p>
   </div>
   
   
@@ -145,7 +145,71 @@ ifconfig
 <p><a href="https://people.freebsd.org/~rafan/ph/using-autotools.html">https://people.freebsd.org/~rafan/ph/using-autotools.html</a></p>
 <h4 id="habilitar-cámara-en-freebsd">Habilitar cámara en freebsd</h4>
 <p><a href="https://www.davidschlachter.com/misc/freebsd-webcam-browser#:~:text=Load%20it%20at%20boot%20by,webcamd_0_flags%3D%22%2Dd%20ugen0.">https://www.davidschlachter.com/misc/freebsd-webcam-browser#:~:text=Load%20it%20at%20boot%20by,webcamd_0_flags%3D%22%2Dd%20ugen0.</a></p>
-
+<h3 id="startx-y-el-error-cannot-run-in-framebuffer-mode-en-freebsd-151"><code>startx</code> y el error &ldquo;Cannot run in framebuffer mode&rdquo; en FreeBSD 15.1</h3>
+<p>En una laptop con <strong>Intel Atom Z36xxx/Z37xxx (Bay Trail / Valleyview</strong>, <code>vendor=0x8086 device=0x0f31</code>, en <code>pci0:0:2:0</code>) con FreeBSD 15.1-RELEASE, después de instalar <code>xorg</code> y <code>twm</code>, <code>startx</code> desde la tty terminaba con:</p>
+<pre tabindex="0"><code>Fatal server error:
+Cannot run in framebuffer mode. Please specify busIDs for all framebuffer devices
+</code></pre><p>En Arch Linux eso funciona sin hacer nada porque el módulo DRM del kernel (<code>i915</code>, <code>amdgpu</code>, etc.) se carga automáticamente. En FreeBSD hay que cargarlo a mano.</p>
+<h4 id="diagnóstico">Diagnóstico</h4>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>pciconf -lv | grep -B4 -A4 VGA
+</span></span><span style="display:flex;"><span>kldstat                 <span style="color:#75715e"># no aparecía i915kms.ko</span>
+</span></span><span style="display:flex;"><span>ls -l /dev/dri          <span style="color:#75715e"># No such file or directory</span>
+</span></span><span style="display:flex;"><span>tail -80 /var/log/Xorg.0.log
+</span></span></code></pre></div><p>En el log se veía la causa:</p>
+<pre tabindex="0"><code>(EE) open /dev/dri/card0: No such file or directory
+(WW) Falling back to old probe method for modesetting
+(WW) Falling back to old probe method for scfb
+(EE) Screen 0 deleted because of no matching config section.
+</code></pre><p>O sea: <code>modesetting</code> no encontraba el nodo DRM, caía al framebuffer (<code>scfb</code>) y ahí explotaba.</p>
+<h4 id="instalar-y-cargar-el-driver-drm">Instalar y cargar el driver DRM</h4>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>pkg install drm-kmod          <span style="color:#75715e"># trae drm-612-kmod + gpu-firmware-kmod</span>
+</span></span><span style="display:flex;"><span>sysrc kld_list<span style="color:#f92672">+=</span>i915kms       <span style="color:#75715e"># ojo: sysrc se ejecuta en la shell, no se pega en rc.conf</span>
+</span></span><span style="display:flex;"><span>pw groupmod video -m tu_usuario
+</span></span></code></pre></div><p>Queda en <code>/etc/rc.conf</code> como <code>kld_list=&quot;vmm i915kms&quot;</code> (si ya tenías otros módulos, <code>+=</code> los respeta). para probar sin reiniciar:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>kldload /boot/modules/i915kms.ko
+</span></span><span style="display:flex;"><span>kldstat | grep -E <span style="color:#e6db74">&#39;i915|drm&#39;</span>
+</span></span><span style="display:flex;"><span>ls -l /dev/dri
+</span></span><span style="display:flex;"><span>dmesg | grep -i drm
+</span></span></code></pre></div><p>Si todo salió bien:</p>
+<pre tabindex="0"><code>drmn0: [drm] Found VALLEYVIEW (device ID 0f31) display version 7.00
+[drm] Initialized i915 1.6.0 for drmn0 on minor 0
+VT: Replacing driver &#34;efifb&#34; with new &#34;drmfb&#34;.
+</code></pre><h4 id="segundo-problema-glamor-crasheaba-en-bay-trail">Segundo problema: glamor crasheaba en Bay Trail</h4>
+<p>Con el módulo cargado, Xorg ya encontraba <code>/dev/dri/card0</code>, pero moría con <code>Abort trap</code> en <code>libgallium</code> / <code>eglMakeCurrent</code> al inicializar glamor:</p>
+<pre tabindex="0"><code>(II) modeset(0): glamor X acceleration enabled on Mesa Intel(R) HD Graphics (BYT)
+(II) modeset(0): glamor initialized
+(EE) Caught signal 6 (Abort trap). Server aborting
+</code></pre><p>Es un problema conocido de este GPU con Mesa moderno. La solución es desactivar la aceleración glamor del driver <code>modesetting</code>, creando <code>/usr/local/etc/X11/xorg.conf.d/20-modesetting.conf</code>:</p>
+<pre tabindex="0"><code>Section &#34;Device&#34;
+    Identifier &#34;Card0&#34;
+    Driver     &#34;modesetting&#34;
+    Option     &#34;AccelMethod&#34; &#34;none&#34;
+EndSection
+</code></pre><p>Con eso Xorg queda en modo KMS pero sin aceleración GL (GLX por software):</p>
+<pre tabindex="0"><code>(II) modeset(0): glamor disabled
+(II) modeset(0): Output eDP-1 using initial mode 1366x768 +0+0
+(II) GLX: Initialized DRISWRAST GL provider for screen 0
+(II) Server terminated successfully (0). Closing log file.
+</code></pre><h4 id="el-xinitrc">El <code>.xinitrc</code></h4>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>xterm &amp;
+</span></span><span style="display:flex;"><span>exec twm
+</span></span></code></pre></div><p>Si antes tenés <code>chromium</code>, en FreeBSD el binario se llama <code>chrome</code> (<code>pkg install chromium</code> instala <code>/usr/local/bin/chrome</code>).</p>
+<p>Ahora desde la tty, con un usuario normal (no root):</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>startx
+</span></span></code></pre></div><p>Después de reiniciar, <code>i915kms.ko</code> se carga solo desde <code>kld_list</code> y <code>/dev/dri/card0</code> existe antes de iniciar X.</p>
+<p><strong>Nota:</strong> <code>/usr/local/libexec/Xorg.wrap</code> sólo permite correr el servidor X a usuarios logueados en la consola; por eso <code>startx</code> funciona desde la tty pero no desde una sesión SSH.</p>
+<h4 id="teclado-español-españa-en-xorg">Teclado español (España) en Xorg</h4>
+<p>Para la consola, en <code>/etc/rc.conf</code>:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>keymap<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;es.kbd&#34;</span>
+</span></span></code></pre></div><p>Para Xorg, creamos <code>/usr/local/etc/X11/xorg.conf.d/10-keyboard.conf</code> con un <code>InputClass</code> que matchee cualquier teclado:</p>
+<pre tabindex="0"><code>Section &#34;InputClass&#34;
+    Identifier &#34;Spanish keyboard (Spain)&#34;
+    MatchIsKeyboard &#34;on&#34;
+    Option &#34;XkbLayout&#34; &#34;es&#34;
+EndSection
+</code></pre><p><code>es</code> es español de España (la variante <code>cat</code> es catalán). Se aplica en el próximo <code>startx</code>; si ya tenés X abierto, alcanza con:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>setxkbmap -layout es
+</span></span></code></pre></div>
   </div>
   <section class="comments" aria-label="Comentarios">
   <h2>Comentarios</h2>
