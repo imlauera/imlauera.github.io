@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Aprender finanzas como Martin Shkreli sin pagar Godel Terminal (y sin torrents) · Imlauer</title>
+  <meta name="description" content="imlauerandres [at] gmail.com">
+  <link rel="canonical" href="https://imlauera.github.io/post/aprender-finanzas-shkreli-sin-pagar/">
+  <link rel="alternate" type="application/rss+xml" href="https://imlauera.github.io/index.xml" title="Imlauer">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="site-header">
+  <a class="site-title" href="/">Imlauer</a>
+</header>
+
+  <main>
+    
+<article class="post">
+  <h1>Aprender finanzas como Martin Shkreli sin pagar Godel Terminal (y sin torrents)</h1>
+  <p class="meta">
+    <time datetime="2026-11-30">2026-11-30</time>
+    <span class="tags"> · <a href="/tags/finanzas/">finanzas</a>, <a href="/tags/shkreli/">shkreli</a>, <a href="/tags/godel/">godel</a>, <a href="/tags/youtube/">youtube</a>, <a href="/tags/inversiones/">inversiones</a></span>
+  </p>
+  
+  
+    
+    
+      
+        
+          
+        
+      
+    
+  
+  
+  
+  
+    
+      
+        
+          
+        
+      
+    
+  
+  
+  
+  
+    
+  
+  
+  
+  
+  <div class="audio-player">
+    <p class="audio-label">Escuchar este artículo</p>
+    <audio controls preload="metadata" src="https://archive.org/download/imlauer-blog-audio-post-aprender-finanzas-shkreli-sin-pagar-81895765/post-aprender-finanzas-shkreli-sin-pagar-d10817737b.mp3"></audio>
+    <p class="audio-meta"><a href="https://archive.org/download/imlauer-blog-audio-post-aprender-finanzas-shkreli-sin-pagar-81895765/post-aprender-finanzas-shkreli-sin-pagar-d10817737b.mp3">Descargar MP3</a> · <a href="https://archive.org/details/imlauer-blog-audio-post-aprender-finanzas-shkreli-sin-pagar-81895765">Ver en Internet Archive</a></p>
+  </div>
+  
+  
+  
+  <section class="tts-reader" data-tts-reader>
+  <p class="audio-label">Leer en voz alta (navegador)</p>
+  <div class="tts-controls">
+    <button type="button" data-tts-play>Leer</button>
+    <button type="button" data-tts-pause disabled>Pausar</button>
+    <button type="button" data-tts-stop disabled>Detener</button>
+    <label class="tts-rate">Velocidad
+      <input type="range" min="0.75" max="2" step="0.05" value="1" data-tts-rate>
+      <span data-tts-rate-value>1.00x</span>
+    </label>
+    <label class="tts-voice">Voz
+      <select data-tts-voice></select>
+    </label>
+  </div>
+  <p class="audio-meta" data-tts-status>Listo para leer.</p>
+  <p class="audio-meta">Usa la voz del navegador (Web Speech API). Para descargar MP3, usá el reproductor/descarga cuando esté disponible.</p>
+</section>
+
+  <div class="content">
+    <p>Me entusiasmé con Martin Shkreli, me puse a buscar sus modelos en GitHub, vi lo de Godel
+Terminal y me encontré con que quería tarjeta de crédito para probar una terminal
+financiera. Como no soy millonario (y además soy de los que desconfían de pagar por
+algo que todavía no entendés), me puse a juntar todo lo que se puede aprender <strong>gratis</strong>
+de este tipo. Este post es ese recorrido.</p>
+<p>Aclaración antes de arrancar: Shkreli es un personaje controvertido y fue condenado por
+fraude bursátil. Acá no va a haber consejos de inversión ni &ldquo;comprá esto&rdquo;. Lo que me
+interesa es el <strong>método de análisis</strong>: cómo lee un balance, cómo arma un modelo, cómo
+piensa una tesis. Eso está público y no cuesta nada.</p>
+<h2 id="1-los-modelos-gratis-pero-no-son-modelos-de-ia">1. Los modelos: gratis, pero no son modelos de IA</h2>
+<p>El repo es <a href="https://github.com/martinshkreli/models">github.com/martinshkreli/models</a>.
+No confundir: no son modelos de lenguaje, son <strong>modelos financieros en Excel</strong>,
+organizados por ticker (AAPL, ABBV, AMC, LLY, NOVO, Sony, Celltrion, etc.), más
+archivos por sector, por enfermedad, patentes y pantallas de screening.</p>
+<p>El README dice nomás:</p>
+<blockquote>
+<p>stock market models are listed by ticker</p>
+</blockquote>
+<p>Tiene más de 400 commits y bastantes estrellas. Lo quise clonar y me falló por falta de
+espacio en el disco (<code>No space left on device</code>), porque hay Excel de 10 MB por archivo y
+el historial de Git pesa. Si te pasa lo mismo, andá por shallow clone:</p>
+<pre tabindex="0"><code>df -h .
+git clone --depth 1 https://github.com/martinshkreli/models.git
+</code></pre><p>Con <code>--depth 1</code> traés solo la última versión, que es lo que importa para estudiar.</p>
+<h2 id="2-godel-terminal-y-los-otros-productos-de-dl-software">2. Godel Terminal y los otros productos de DL Software</h2>
+<p>Shkreli tiene una empresa, <strong>DL Software</strong>, que en su momento anunció un portafolio de
+cuatro productos:</p>
+<table>
+	<thead>
+			<tr>
+					<th>Producto</th>
+					<th>Qué es</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td><strong>Godel Terminal</strong></td>
+					<td>terminal financiera web: cotizaciones, noticias, filings SEC, gráficos, comandos por CLI</td>
+			</tr>
+			<tr>
+					<td><strong>Neets</strong></td>
+					<td>API de IA para texto a voz (TTS)</td>
+			</tr>
+			<tr>
+					<td><strong>Dr. Gupta</strong></td>
+					<td>un &ldquo;médico&rdquo; IA</td>
+			</tr>
+			<tr>
+					<td><strong>Shoggoth</strong></td>
+					<td>generación de imágenes con cómputo descentralizado / edge</td>
+			</tr>
+	</tbody>
+</table>
+<p>Hoy lo que se ve activo y publicitado es Godel Terminal. Los otros tres aparecen en el
+comunicado de la ronda <em>pre-seed</em> de 2024, pero en la ronda <em>seed</em> de enero de 2026 ya
+no los mencionan.</p>
+<p>Precios que publica Godel (chequeados en noviembre de 2026):</p>
+<ul>
+<li><strong>$118 por mes</strong>, o <strong>$996 por año</strong> (≈ $83/mes).</li>
+<li><strong>14 días de prueba</strong> con casi todo el terminal abierto.</li>
+<li>Usuarios con licencia FINRA pagan <strong>+$30/mes</strong> por cargos de datos profesionales.</li>
+<li>Después de la prueba, si no pagás, queda un tier <strong>$0 muy limitado</strong> (básicamente
+datos de precios, sin el workflow completo ni los canales de chat de pago).</li>
+</ul>
+<p>Ese debe ser el &ldquo;free plan if you&rsquo;re a brokie&rdquo; del que hablaba: la versión para el que
+no quiere poner la tarjeta. Sirve para mirar, no para trabajar.</p>
+<h3 id="la-startup-que-dice-ahora-tiene">La startup que dice ahora tiene</h3>
+<p>Si viste el clip nuevo donde dice que es mejor emprendedor que trader y que &ldquo;esa fue mi
+primera startup&rdquo;, ahí habla de su etapa farma: comprar derechos de drogas baratas a
+grandes farmacéuticas y reposicionarlas. En la <a href="https://www.thefabulous.co/pod/all-in/martin-shkreli-quantum-computing-fraud-pharma-deals">entrevista de All-In de octubre de
+2026</a>
+cuenta que pagó <code>USD 2M</code> por una droga a Bristol-Myers y que la empresa armada alrededor
+hoy vale <code>USD 6B</code>; el ejemplo que aparece en el resumen es sparsentan, el remedio que
+terminó en Travere Therapeutics. Esa es la &ldquo;primera startup&rdquo; de la que se acuerda cuando
+comparte el origen de su fortuna.</p>
+<p>Ahora bien: la startup <strong>actual</strong>, la que él mismo linkea como &ldquo;my new startup&rdquo;, es
+<strong>DL Software Inc.</strong>, la casa matriz de Godel Terminal. Aparece en su
+<a href="https://linktr.ee/mshkreli">Linktree</a>; en
+<a href="https://linkedin.com/in/martin-shkreli-4a858721">LinkedIn</a> figura como cofundador desde
+<code>2022-05-01</code>, y en la <a href="https://tv.nyse.com/interviews/videos/all-in-summit-dl-software-co-founder-martin-shkreli-on-new-investment-platform">entrevista del All-In Summit 2026 en la NYSE</a>
+habla justamente de &ldquo;la empresa que está construyendo&rdquo;.</p>
+<p>Los números públicos: <code>USD 2M</code> de pre-seed en julio de 2024
+(<a href="https://godelterminal.com/press/pre-seed-round">comunicado</a>) y <code>USD 5M</code> de seed en
+enero de 2026, liderada por Infinitum (<a href="https://www.dl.software/news">comunicado</a>),
+para un total de <code>USD 7M</code> declarados. La compañía dice tener &ldquo;millones de dólares&rdquo; de
+ingresos; eso es auto-reportado, no auditado. Las otras marcas que aparecen en el
+portafolio son Neets, Dr. Gupta y Shoggoth; antes también estuvo Druglike, la startup
+Web3 de descubrimiento de drogas de 2022.</p>
+<p>Como dato incómodo: la frase de &ldquo;dejó de hacer tanto trading&rdquo; es media verdad. En el
+<a href="https://www.ftc.gov/system/files/ftc_gov/pdf/Shkreli-MemofLaw-ISOMot.pdf">escrito del FTC de octubre de 2026</a>
+el gobierno dice que después de septiembre de 2022 bajó el ritmo y dejó de mostrar su
+cuenta, pero también documenta un short de Cassava en 2024, un challenge de <code>USD 30.000</code>
+en 2025 y otro challenge de <code>USD 10.000.000</code> arrancado en junio de 2026. O sea: bajó,
+volvió, y la startup es DL Software.</p>
+<p>¿Es una estafa? No tengo elementos para decir eso. Lo que sí puedo decir es que <strong>no es
+necesario para aprender</strong>: la mayoría de lo que muestra esa terminal se puede ver gratis
+en <a href="https://www.sec.gov/edgar">SEC EDGAR</a>, Yahoo Finance, TradingView o alternativas
+libres como gloom.sh. La terminal es comodidad y velocidad, no conocimiento.</p>
+<h2 id="3-donde-está-de-verdad-lo-que-él-sabe-youtube">3. Donde está de verdad lo que él sabe: YouTube</h2>
+<p>Tiene literalmente miles de videos. No hace falta ver todos: conviene seguir un orden.</p>
+<h3 id="el-curso-base-lo-más-importante">El curso base (lo más importante)</h3>
+<p>Playlist <strong>Finance Lessons</strong> del canal <em>Mr Martin Shkreli</em>:
+<a href="https://www.youtube.com/playlist?list=PLJsVF3gZDcuTxcdH5FmQRTd6MiJ29X_OQ">youtube.com/playlist?list=PLJsVF3gZDcuTxcdH5FmQRTd6MiJ29X_OQ</a></p>
+<p>Son unas 20 clases de 1,5 a 2 horas cada una, de hace 8-9 años, que todavía están
+enteras:</p>
+<ol>
+<li>Introducción a inversión y finanzas</li>
+<li>Estados de resultados, balances y descuento de flujos</li>
+<li>Modelo de Apple, DCF</li>
+<li>Valoración de IBM</li>
+<li>Universo tecnológico, depreciación y flujo de caja</li>
+<li>Valeant, eBay, Netflix, Yahoo, Salesforce, ADBE&hellip;</li>
+</ol>
+<p>Esta es la espina dorsal. Si solo ves una playlist, que sea esta.</p>
+<h3 id="el-canal-de-recortes-y-streams">El canal de recortes y streams</h3>
+<p><strong>The Shkreli Pill</strong> → <a href="https://www.youtube.com/@TheShkreliPill">youtube.com/@TheShkreliPill</a></p>
+<p>Tiene unas 1000 horas de material organizado en playlists:</p>
+<ul>
+<li><strong>FINANCE &amp; INVESTING CLASS [2016]</strong> (68 videos) — clase tras clase, con ejemplos.</li>
+<li><strong>OPTIONS &amp; SHORTING STRATEGIES</strong> — options, coberturas, short squeezing, riesgo.</li>
+<li><strong>STOCK ANALYSIS [2022/2023/2024/2025]</strong> — análisis por año y por ticker.</li>
+<li><strong>MARKET TAKES, STOCKS INSIGHTS, IDEAS, UPDATES</strong> (500+) — streams del día a día.</li>
+<li><strong>DRUG DISCOVERY PROCESS &amp; PATENT DURATIONS</strong> y biología/células — para entender
+farma, que es donde él más sabe.</li>
+<li><strong>LEARNING PYTHON</strong> — programación aplicada a finanzas.</li>
+</ul>
+<p>También tiene <a href="https://x.com/martinshkreli">X</a>, <a href="https://kick.com/shkrelimartin">Kick</a>,
+un Discord y un newsletter en Substack, pero para estudiar conviene el YouTube: está
+ordenado y no te vende nada.</p>
+<h3 id="complementos-gratis-que-valen-más-que-cualquier-terminal">Complementos gratis que valen más que cualquier terminal</h3>
+<ul>
+<li><strong>Aswath Damodaran</strong> (NYU): curso completo de valoración, gratis. Es el contrapeso
+académico ideal para no quedarte con la anécdota.</li>
+<li><strong>Ben Felix</strong> y <strong>Patrick Boyle</strong>: finanzas y estructura de mercado sin humo.</li>
+<li>Libros que él mismo recomienda: <em>The Intelligent Investor</em> (Graham), <em>Common Stocks
+and Uncommon Profits</em> (Fisher) y <em>One Up on Wall Street</em> (Lynch).</li>
+</ul>
+<h2 id="4-el-método-esto-es-lo-que-copiaría">4. El método (esto es lo que copiaría)</h2>
+<p>Ver videos sin hacer nada no sirve. Lo que yo haría con cada clase:</p>
+<ol>
+<li><strong>Ver la clase</strong> de un modelo concreto (por ejemplo Apple o IBM).</li>
+<li><strong>Abrir el Excel correspondiente</strong> del repo <code>models</code> en LibreOffice.</li>
+<li><strong>Replicar el modelo</strong> a mano: ingresos, márgenes, capital de trabajo, DCF.</li>
+<li><strong>Abrir el 10-K real en EDGAR</strong> y chequear de dónde salió cada número.</li>
+<li><strong>Escribir en dos líneas</strong> cuál es la tesis y qué la invalidaría.</li>
+</ol>
+<p>Ese ciclo —video → Excel → filing real— es casi todo el entrenamiento. La terminal
+solo te ahorra unos minutos buscando el archivo.</p>
+<p>Y un aviso importante: separá siempre <strong>el análisis</strong> de <strong>la opinión</strong>. Que alguien sea
+bueno modelando no significa que sus picks sean buenos para vos, y menos si su track
+record incluye una condena por fraude. Aprendé la técnica, no la celebridad.</p>
+<h2 id="5-fuentes-fuentes-y-más-fuentes">5. Fuentes, fuentes y más fuentes</h2>
+<p>Esta es la megalista. Ninguna te pide tarjeta para leer, ver o descargar el material
+base; algunas te cobran recién si querés un certificado, un dato privado o un LLM.</p>
+<h3 id="shkreli-sin-filtrar">Shkreli, sin filtrar</h3>
+<ul>
+<li><a href="https://www.youtube.com/@TheShkreliPill">The Shkreli Pill</a> — el canal con las
+playlists ordenadas.</li>
+<li><a href="https://www.youtube.com/playlist?list=PLJsVF3gZDcuTxcdH5FmQRTd6MiJ29X_OQ">Finance Lessons / Investing Class</a> — la espina dorsal.</li>
+<li>Dentro del canal: <em>FINANCE &amp; INVESTING CLASS [2016]</em>, <em>OPTIONS &amp; SHORTING
+STRATEGIES</em>, <em>STOCK ANALYSIS [2022/2023/2024/2025]</em>, <em>MARKET TAKES</em>, <em>DRUG
+DISCOVERY PROCESS &amp; PATENT DURATIONS</em> y <em>LEARNING PYTHON</em>.</li>
+<li><a href="https://x.com/martinshkreli">X / Martin Shkreli</a> y <a href="https://kick.com/shkrelimartin">Kick</a> — para seguir el día a día; para estudiar, YouTube primero.</li>
+</ul>
+<h3 id="cursos-gratis-de-verdad">Cursos gratis de verdad</h3>
+<ul>
+<li><a href="https://pages.stern.nyu.edu/~adamodar/New_Home_Page/classlist.htm">Damodaran — Class List</a> — corporativo y valoración, nivel MBA, con webcasts.</li>
+<li><a href="https://pages.stern.nyu.edu/~adamodar/New_Home_Page/equity.html">Damodaran — Valuation Class</a> — notes, tests, projects y ejemplos.</li>
+<li><a href="https://pages.stern.nyu.edu/~adamodar/New_Home_Page/spreadsh.htm">Damodaran — Spreadsheets</a> — DCF, WACC, opciones, real options, todo en Excel.</li>
+<li><a href="https://pages.stern.nyu.edu/~adamodar/New_Home_Page/data.html">Damodaran — Data Sets</a> — betas, risk premiums, impuestos, datos por industria.</li>
+<li><a href="https://pages.stern.nyu.edu/~adamodar/New_Home_Page/tools.html">Damodaran — Tools</a> — webcasts, spreadsheets y herramientas online.</li>
+<li><a href="https://ocw.mit.edu/courses/15-401-finance-theory-i-fall-2008/">MIT OCW 15.401 — Finance Theory I</a> — valoración, bonos, acciones, futuros, opciones, CAPM.</li>
+<li><a href="https://ocw.mit.edu/courses/15-450-analytics-of-finance-fall-2010">MIT OCW 15.450 — Analytics of Finance</a> — econometría financiera, Monte Carlo, cálculo de Itô.</li>
+<li><a href="https://ocw.mit.edu/courses/18-642-topics-in-mathematics-with-applications-in-finance-fall-2024">MIT OCW 18.642 — Mathematics with Applications in Finance</a> — álgebra lineal, probabilidad, procesos estocásticos y aplicaciones.</li>
+<li><a href="https://www.coursera.org/learn/financial-markets-global">Yale — Financial Markets, Robert Shiller</a> — se puede auditar gratis; el certificado es pago.</li>
+<li><a href="https://www.khanacademy.org/economics-finance-domain/core-finance">Khan Academy — Finance and capital markets</a> — para llenar huecos: interés, balances, acciones, bonos, derivados.</li>
+<li><a href="https://quantecon.org/">QuantEcon</a> — lecciones y libros en Python/Julia para economía cuantitativa.</li>
+<li><a href="https://www.wqu.edu/mscfe">WorldQuant University MScFE</a> — máster en ingeniería financiera 100% free para admitidos; ojo: requiere aplicación y puede haber costos de certificados/idioma.</li>
+<li><a href="https://micromasters.mit.edu/fin/overview">MITx MicroMasters in Finance</a> — cursos auditables gratis; el credential es pago.</li>
+<li><a href="https://gist.github.com/geminigooner/57e123257d49d3fc221fab2ca79af6ad">Free Quantitative Finance Learning Roadmap</a> — ruta ordenada desde cero hasta quant research.</li>
+<li><a href="https://quantfinancewiki.com/resources">QuantFinanceWiki — 120 resources</a> — índice enorme de matemáticas, programación, libros y herramientas.</li>
+</ul>
+<h3 id="cursos-pagos-para-cuando-haya-plata">Cursos pagos (para cuando haya plata)</h3>
+<p>No hacen falta para aprender, pero también están en el radar. Precios 2026/27,
+sujetos a cambios; siempre conviene chequear la página oficial antes de pagar.</p>
+<p><strong>Certificaciones y exámenes</strong></p>
+<ul>
+<li><a href="https://www.cfainstitute.org/programs/cfa-program/dates-fees">CFA Program</a> —
+tres niveles, <code>USD 1.140-1.590</code> por examen y <code>USD 3.520-4.570</code> para los tres.
+Hay <a href="https://www.cfainstitute.org/programs/cfa-program/scholarships">becas Access</a>.</li>
+<li><a href="https://www.garp.org/frm/fees-payments">FRM de GARP</a> — <code>USD 400</code> de inscripción
+única + <code>USD 600/800</code> por parte; <code>USD 1.600-2.000</code> para las dos.</li>
+<li><a href="https://caia.org/registration-and-fees">CAIA</a> — alternativa más enfocada en
+alternativos; <code>USD 400</code> de enrollment + <code>USD 995</code> early / <code>USD 1.395</code> standard
+por nivel para registration de marzo 2027; currículum digital incluido.</li>
+<li><a href="https://cmtassociation.org/cmt-program/frequently-asked-questions">CMT</a> —
+análisis técnico, tres niveles: <code>USD 875/1.075/1.475</code> por examen según
+early/standard/late; membership <code>USD 325</code> profesional o <code>USD 100</code> estudiante;
+retake con 10% de descuento.</li>
+<li><a href="https://www.cfp.net/-/media/files/cfp-board/cfp-certification/exam/exam-candidate-handbook.pdf">CFP</a> —
+planificación financiera; examen de octubre 2026 <code>USD 825/925/1.025</code> según
+early/standard/late, más el curso y la certificación anual.</li>
+<li><a href="https://www.finra.org/registration-exams-ce/qualification-exams">FINRA Qualification Exams</a> —
+SIE <code>USD 100</code>, Series 6 <code>USD 100</code>, Series 7 <code>USD 395</code>, Series 79 <code>USD 395</code>;
+Series 63 <code>USD 147</code>, Series 65 <code>USD 187</code>, Series 66 <code>USD 177</code>. La Series 7
+requiere sponsor de una firma miembro y la SIE como corequisito.</li>
+<li><a href="https://www.cqf.com/about-cqf/program-fees/fees">CQF</a> — el certificado de
+quant finance más caro de la lista: <code>USD 23.995-24.995</code> el programa completo
+para el intake de enero 2027; un nivel, <code>USD 13.095-13.495</code>. Normalmente lo paga
+el empleador.</li>
+</ul>
+<p><strong>Modelado y cursos prácticos</strong></p>
+<ul>
+<li><a href="https://corporatefinanceinstitute.com/pricing">Corporate Finance Institute</a> —
+self-study <code>USD 497/año</code> y Full-Immersion <code>USD 847/año</code> (promos vistas:
+<code>USD 298,20</code> y <code>USD 508,20</code>); incluye FMVA, BIDA, FMP y otros tracks.</li>
+<li><a href="https://www.wallstreetprep.com/programs/">Wall Street Prep</a> — paquetes
+<code>USD 199</code> Basic y <code>USD 499</code> Premium, masterclasses de PE/VC <code>USD 399</code>; los
+certificados con Wharton/Columbia andan alrededor de <code>USD 4.800</code>.</li>
+<li><a href="https://trainingthestreet.com/self-study/">Training The Street</a> — self-study
+<code>USD 200</code> Foundations, <code>USD 400</code> Advanced y <code>USD 500</code> el combo; los
+<a href="https://trainingthestreet.com/public-courses">cursos públicos</a> arrancan en
+<code>USD 1.150</code> por día por seat.</li>
+<li><a href="https://professional.bloomberg.com/products/bloomberg-terminal/education/certificate-courses">Bloomberg Market Concepts</a> —
+Bloomberg no publica precio; la <a href="https://www.colorado.edu/business/burridge-center-finance/financial-labs/bloomberg-lab">Universidad de Colorado</a>
+lista <code>USD 150</code> para acceso online. Es gratis si tu uni tiene Bloomberg Terminal.</li>
+</ul>
+<p><strong>Cursos online con certificado</strong></p>
+<ul>
+<li><a href="https://www.coursera.org/courseraplus">Coursera Plus</a> — <code>USD 239/año</code> (promo
+vista en 2026) para tomar muchos cursos; financial aid existe en varios.</li>
+<li><a href="https://www.coursera.org/specializations/financialengineering">Columbia — Financial Engineering and Risk Management</a> —
+5 cursos de derivados, optimización y backtesting; certificado pago.</li>
+<li><a href="https://www.coursera.org/learn/wharton-finance">Wharton — Introduction to Corporate Finance</a> —
+DCF, NPV, WACC y capital budgeting; certificado pago.</li>
+<li><a href="https://micromasters.mit.edu/fin/overview">MITx MicroMasters in Finance</a> —
+la versión auditable es gratis; el verified certificate y el credential son pago.</li>
+<li><a href="https://www.schweser.com/cfa/blog/become-a-cfa-charterholder/how-much-will-the-cfa-program-cost-me">Kaplan Schweser CFA Prep</a> —
+material de estudio, question banks y mocks; varios cientos de dólares extra.</li>
+<li><a href="https://www.edx.org/learn/finance">edX verified tracks</a> — mismos videos que en
+audit, con certificado identificado.</li>
+</ul>
+<h3 id="datos-filings-y-hojas-de-cálculo">Datos, filings y hojas de cálculo</h3>
+<ul>
+<li><a href="https://www.sec.gov/edgar/search/">SEC EDGAR Search</a> — 10-K, 10-Q, 8-K, S-1, proxies, todo en bruto.</li>
+<li><a href="https://www.sec.gov/edgar/search/efts-faq.html">EDGAR Full Text Search FAQ</a> — textos completos desde 2001.</li>
+<li><a href="https://www.sec.gov/edgar/sec-api-documentation">EDGAR APIs</a> — JSON por CIK y XBRL, sin API key.</li>
+<li><a href="https://fred.stlouisfed.org/">FRED</a> — tasas, inflación, empleo, PIB y series macro; con API.</li>
+<li><a href="https://pages.stern.nyu.edu/~adamodar/New_Home_Page/data.html">Damodaran Data</a> — el complemento perfecto para los filings.</li>
+<li><a href="https://www.tradingview.com/">TradingView</a> y <a href="https://gloom.sh/">gloom.sh</a> — charts y sentimiento, sin casi esfuerzo.</li>
+<li><a href="https://github.com/gloom-sh/gloomberb">Gloom / gloomberb</a> — terminal financiera open source (MIT) con TUI, desktop y browser; en Arch hay <a href="https://aur.archlinux.org/packages/gloomberb-bin">AUR <code>gloomberb-bin</code></a>.</li>
+<li><a href="https://github.com/wilsonfreitas/awesome-quant">Awesome Quant</a> — índice de cientos de librerías y fuentes de datos.</li>
+</ul>
+<h3 id="libros-y-lecturas">Libros y lecturas</h3>
+<ul>
+<li><em>The Intelligent Investor</em> — Graham.</li>
+<li><em>Common Stocks and Uncommon Profits</em> — Fisher.</li>
+<li><em>One Up on Wall Street</em> — Lynch.</li>
+<li><em>Options, Futures, and Other Derivatives</em> — Hull.</li>
+<li><em>Option Volatility and Pricing</em> — Natenberg.</li>
+<li><em>Trading and Exchanges</em> — Harris.</li>
+<li><em>Quantitative Trading</em> — Ernie Chan.</li>
+<li><em>Advances in Financial Machine Learning</em> y <em>Machine Learning for Asset Managers</em> — López de Prado.</li>
+<li><em>Active Portfolio Management</em> — Grinold &amp; Kahn.</li>
+<li><em>Statistical Consequences of Fat Tails</em> — Taleb.</li>
+<li><em>Python for Data Analysis</em> — McKinney.</li>
+<li><em>Convex Optimization</em> — Boyd &amp; Vandenberghe.</li>
+<li><em>Stochastic Calculus for Finance</em> — Shreve.</li>
+</ul>
+<h3 id="terminales-y-software-open-source">Terminales y software open source</h3>
+<ul>
+<li><a href="https://github.com/martinshkreli/models">martinshkreli/models</a> — los Excel por ticker.</li>
+<li><a href="https://github.com/openbq-org/OpenBB">OpenBB / Open Data Platform</a> — Python, REST, MCP, Excel; <code>pip install openbb</code>.</li>
+<li><a href="https://openbb.co/blog/openbb-belongs-to-everyone">OpenBB belongs to everyone</a> — la empresa cerró en 2026 y el código quedó bajo OpenBQ/FINOS.</li>
+<li><a href="https://openbq.org/">OpenBQ</a> — organización sin fines de lucro que mantiene el proyecto.</li>
+<li><a href="https://www.finos.org/blog/the-agentic-desktop-announcing-finos-workspace">FINOS Workspace</a> — el ex OpenBB Workspace bajo FINOS; <a href="https://github.com/finos-labs/finos-workspace">repo</a>.</li>
+<li><a href="https://github.com/Fincept-Corporation/FinceptTerminal">Fincept Terminal</a> — terminal nativa C++/Qt6 con Python embebido, AGPL-3.0, <a href="https://github.com/Fincept-Corporation/FinceptTerminal/releases">builds</a>.</li>
+<li><a href="https://www.quantlib.org/">QuantLib</a> — librería libre de valoración, riesgo y modelado; <code>pip install QuantLib</code>.</li>
+<li><a href="https://github.com/wilsonfreitas/awesome-quant">awesome-quant</a> — backtesting, optimización, factores, datos alternativos.</li>
+</ul>
+<h2 id="6-existe-una-distro-linux-de-finanzas">6. ¿Existe una distro Linux de finanzas?</h2>
+<p>Respuesta corta: <strong>existió una, pero hoy no hay una distro moderna y mantenida que
+sea &ldquo;la distro de finanzas&rdquo;</strong>. Lo que hay es una distro normal + herramientas, y una
+terminal open source si querés interfaz.</p>
+<h3 id="quantian-la-respuesta-histórica">Quantian, la respuesta histórica</h3>
+<p><a href="https://dirk.eddelbuettel.com/quantian.html">Quantian</a> era un live CD basado en
+Knoppix/Debian para computación científica. La última versión fue <code>0.7.9.2</code>, del
+<code>1 de marzo de 2006</code>, y ya figura como discontinuada en
+<a href="https://distrowatch.com/quantian">DistroWatch</a> y
+<a href="https://en.wikipedia.org/wiki/Quantian">Wikipedia</a>. Traía R, Octave, Scilab, GSL,
+Maxima, Python con SciPy, QuantLib y visualización. El
+<a href="https://www.r-project.org/conferences/DSC-2003/Drafts/Eddelbuettel.pdf">paper original</a>
+explica cómo se armaba. Hoy sirve como curiosidad arqueológica, no como herramienta.</p>
+<p>Ojo con el nombre <strong>QuantOS</strong>: en PyPI existe
+<a href="https://pypi.org/project/QuantOS/">QuantOS 0.0.1</a> desde julio de 2026, pero es un
+placeholder para un framework de trading, no una distro ni un sistema listo para usar.</p>
+<h3 id="lo-que-conviene-usar-hoy">Lo que conviene usar hoy</h3>
+<p>Cualquier Debian, Arch, Fedora o Ubuntu con:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>python -m venv ~/.venvs/finanzas
+</span></span><span style="display:flex;"><span>source ~/.venvs/finanzas/bin/activate
+</span></span><span style="display:flex;"><span>pip install pandas numpy matplotlib jupyterlab QuantLib yfinance openbb
+</span></span></code></pre></div><p>Encima de eso:</p>
+<ul>
+<li><strong>LibreOffice Calc</strong> para los Excel de Shkreli y Damodaran.</li>
+<li><strong>Jupyter</strong> para notebooks y backtests.</li>
+<li><strong>QuantLib</strong> para derivados, curvas y riesgo.</li>
+<li><strong>OpenBB/OpenBQ</strong> para datos en Python/REST/MCP.</li>
+<li><strong>Fincept Terminal</strong> si querés algo parecido a una terminal de escritorio; hay
+<code>.deb</code>, Flatpak y builds desde source. Ojo con la AGPL: si lo usás en una empresa,
+leé la licencia.</li>
+<li><strong>MetaTrader</strong> por Wine si necesitás ese ecosistema, y webs de brokers/IB Gateway
+para cuentas paper. Nada de eso convierte a la distro en &ldquo;financiera&rdquo;.</li>
+</ul>
+<h3 id="recomendación-para-arch-linux">Recomendación para Arch Linux</h3>
+<p>Si usás Arch, mi pick es <strong>Gloom</strong> (antes <code>gloomberb</code>): es la alternativa más
+parecida a una terminal clásica, corre como TUI, es MIT y tiene paquete en la
+<a href="https://aur.archlinux.org/packages/gloomberb-bin">AUR</a> (<code>gloomberb-bin</code>,
+actualizado en <code>2026-11-17</code>). Instalación corta:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>yay -S gloomberb-bin
+</span></span><span style="display:flex;"><span>gloom
+</span></span></code></pre></div><p>O directo desde upstream, sin AUR:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>curl -fsSL gloom.sh/install | bash
+</span></span></code></pre></div><p>Aclaraciones de Arch: la AUR es contenido de usuarios, mirá el <code>PKGBUILD</code> antes
+de decir que sí. Los charts se dibujan como imagen en terminales compatibles con
+Kitty (Ghostty, Kitty, WezTerm) y como texto en las demás. La terminal es gratis;
+Pro —quotes real-time, noticias/transcripts y búsqueda— sale <code>USD 70/mes</code> con
+7 días de prueba. Para programar o backtestear, seguí con OpenBB/OpenBQ en el
+venv: Gloom es la capa interactiva, no reemplaza los datos en bruto.</p>
+<h2 id="7-la-lente-geohot-valor-o-rent-seeking">7. La lente geohot: ¿valor o rent-seeking?</h2>
+<p>Después de leer el blog de George Hotz en mi copia local (<code>offline/geohot.github.io/blog</code>),
+la pregunta sobre Godel queda más clara. No porque geohot haya hablado de Godel —no
+encontré una cita directa—, sino porque su marco encaja perfecto.</p>
+<p>Ideas que repite en esos posts:</p>
+<ul>
+<li><strong>Rent-seeking por fricción</strong> (<em>The Last Gasps of the Rent Seeking Class</em>, 2026-02-26):
+la economía armó una capa de extracción sobre limitaciones humanas: tiempo, paciencia,
+clics, diligencia. La IA “equaliza el tiempo”; si un negocio vive de hacerte perder
+tiempo o de cobrarte por fricción, pierde el moat.</li>
+<li><strong>Commoditización / no moat</strong> (mismo post, y <em>AI has no moat</em>, 2026-04-22): la capa
+de aplicación se commoditiza. Si cobrás de más por un wrapper, aparece un fork o una
+alternativa open source. “Godspeed to anyone who was dumb enough to invest in a GPT
+wrapper company.”</li>
+<li><strong>Deflación, no captura</strong> (<em>AI will be massively deflationary</em>, 2026-06-11): cuando
+algo se vuelve 10x más barato de hacer, el valor suele pasar al usuario, no al
+intermediario; el mercado en dólares puede achicarse.</li>
+<li><strong>Valor sin profit</strong> (<em>Nobody Profits</em>, 2025-02-19; <em>Money is the Map</em>, 2025-02-24):
+le gustan las tecnologías que entregan valor real pero no rentas capturables; desconfía
+de moats y rent-seekers.</li>
+<li><strong>No ser siervo de plataformas cerradas</strong> (<em>Closed Source AI = Neofeudalism</em>,
+2026-03-31; <em>Post Capitalism</em>, 2026-09-29): desconfía del poder concentrado y de APIs
+cerradas; prefiere herramientas que puedas poseer, entender y correr vos.</li>
+</ul>
+<h3 id="aplicado-a-godel--shkreli">Aplicado a Godel / Shkreli</h3>
+<ul>
+<li><strong>¿Estafa?</strong> No parece estafa directa: producto real, <a href="https://godelterminal.com/pricing">precio público</a>
+($118/mes, $996/año, 14 días de prueba, +$30/mes FINRA). Pero sí tiene riesgo de
+“rent layer”: pagás por conveniencia/empaquetado sobre datos que en gran parte ya
+existen.</li>
+<li><strong>¿Vale $118/mes?</strong> Solo si sos profesional y te ahorra tiempo/plata real todos los
+días. Para retail, casi siempre no; hay alternativas gratis/suficientes: <a href="https://openbb.co/">OpenBB</a>
+(open source), <a href="https://www.koyfin.com/pricing/">Koyfin</a> free, <a href="https://www.tradingview.com/pricing/">TradingView</a>
+free, Yahoo Finance, SEC EDGAR, Finviz.</li>
+<li><strong>Cursos pagos de Shkreli:</strong> no vi cursos pagos claros publicados; su material conocido
+está gratis en YouTube. Eso, irónicamente, encaja más con “valor sin peaje”.</li>
+</ul>
+<h3 id="el-test-geohot">El test geohot</h3>
+<p>La pregunta no es “¿es caro?” sino: <em>¿esto me da capacidad real o solo me alquila un
+mapa?</em> Si OpenBB + datos públicos te resuelven el 80%, no seas siervo del SaaS. Pagá
+solo cuando el delta de valor sea obvio y medible.</p>
+<h2 id="8-conclusión">8. Conclusión</h2>
+<p>No hace falta torrent, ni tarjeta, ni Godel. Con YouTube + EDGAR + un Excel público
+tenés prácticamente todo el conocimiento en bruto. Tampoco hace falta una distro
+mágica: Quantian estuvo buena en 2006, hoy conviene una distro común y un venv. Si
+además usás Arch, <code>yay -S gloomberb-bin</code> te da la terminal interactiva sin salir
+de pacman/AUR.</p>
+<p>Si querés arrancar hoy: abrí la playlist de <em>Finance Lessons</em>, descargá el Excel de
+AAPL con <code>git clone --depth 1 https://github.com/martinshkreli/models.git</code>, hacé la
+clase 1 y cargá el 10-K real al lado. Después me contás.</p>
+
+  </div>
+  <section class="comments" aria-label="Comentarios">
+  <h2>Comentarios</h2>
+  <script src="https://giscus.app/client.js"
+    data-repo="imlauera/giscus"
+    data-repo-id="R_kgDOV5a80w"
+    data-category="General"
+    data-category-id="DIC_kwDOV5a8084DL1K7"
+    data-mapping="pathname"
+    data-strict="0"
+    data-reactions-enabled="1"
+    data-emit-metadata="0"
+    data-input-position="bottom"
+    data-theme="preferred_color_scheme"
+    data-lang="es"
+    crossorigin="anonymous"
+    async>
+  </script>
+</section>
+</article>
+
+  </main>
+  <footer class="site-footer">
+  <a href="/acerca/">acerca</a> · <a href="/servicios/">servicios</a> ·
+  <a href="/index.xml">rss</a> · 
+  <a href="https://github.com/imlauera/">github</a>
+</footer>
+
+  
+  <script src="/js/tts-reader.js" defer></script>
+  
+  
+</body>
+</html>

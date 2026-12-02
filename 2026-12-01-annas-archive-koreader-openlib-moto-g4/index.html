@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Anna&#39;s Archive en un Moto G4 con Android 7: KOReader, OpenlibExtended y por qué terminé usando el navegador · Imlauer</title>
+  <meta name="description" content="imlauerandres [at] gmail.com">
+  <link rel="canonical" href="https://imlauera.github.io/2026-12-01-annas-archive-koreader-openlib-moto-g4/">
+  <link rel="alternate" type="application/rss+xml" href="https://imlauera.github.io/index.xml" title="Imlauer">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="site-header">
+  <a class="site-title" href="/">Imlauer</a>
+</header>
+
+  <main>
+    
+<article class="post">
+  <h1>Anna&#39;s Archive en un Moto G4 con Android 7: KOReader, OpenlibExtended y por qué terminé usando el navegador</h1>
+  <p class="meta">
+    <time datetime="2026-12-01">2026-12-01</time>
+    <span class="tags"> · <a href="/tags/android/">android</a>, <a href="/tags/koreader/">koreader</a>, <a href="/tags/annas-archive/">annas-archive</a>, <a href="/tags/openlib/">openlib</a>, <a href="/tags/adb/">adb</a>, <a href="/tags/termux/">termux</a>, <a href="/tags/libgen/">libgen</a></span>
+  </p>
+  
+  
+    
+    
+      
+        
+          
+        
+      
+    
+  
+  
+  
+  
+    
+      
+        
+          
+        
+      
+    
+  
+  
+  
+  
+    
+  
+  
+  
+  
+  <div class="audio-player">
+    <p class="audio-label">Escuchar este artículo</p>
+    <audio controls preload="metadata" src="https://archive.org/download/imlauer-blog-audio-2026-12-01-annas-archive-koreader-openlib-moto-g4-815cac0c/2026-12-01-annas-archive-koreader-openlib-moto-g4-1f8d7940e2.mp3"></audio>
+    <p class="audio-meta"><a href="https://archive.org/download/imlauer-blog-audio-2026-12-01-annas-archive-koreader-openlib-moto-g4-815cac0c/2026-12-01-annas-archive-koreader-openlib-moto-g4-1f8d7940e2.mp3">Descargar MP3</a> · <a href="https://archive.org/details/imlauer-blog-audio-2026-12-01-annas-archive-koreader-openlib-moto-g4-815cac0c">Ver en Internet Archive</a></p>
+  </div>
+  
+  
+  
+  <section class="tts-reader" data-tts-reader>
+  <p class="audio-label">Leer en voz alta (navegador)</p>
+  <div class="tts-controls">
+    <button type="button" data-tts-play>Leer</button>
+    <button type="button" data-tts-pause disabled>Pausar</button>
+    <button type="button" data-tts-stop disabled>Detener</button>
+    <label class="tts-rate">Velocidad
+      <input type="range" min="0.75" max="2" step="0.05" value="1" data-tts-rate>
+      <span data-tts-rate-value>1.00x</span>
+    </label>
+    <label class="tts-voice">Voz
+      <select data-tts-voice></select>
+    </label>
+  </div>
+  <p class="audio-meta" data-tts-status>Listo para leer.</p>
+  <p class="audio-meta">Usa la voz del navegador (Web Speech API). Para descargar MP3, usá el reproductor/descarga cuando esté disponible.</p>
+</section>
+
+  <div class="content">
+    <p>La idea era simple: buscar y descargar libros desde Anna&rsquo;s Archive directamente en un Moto G4 con Android 7, sin depender de la PC. El camino terminó teniendo tres frentes: un plugin para KOReader, dos apps Android (Openlib y OpenlibExtended) y un servidor que el plugin necesita pero que nadie te cuenta hasta que lo instalás.</p>
+<p>Esto es el registro de lo que se hizo, los errores concretos que aparecieron y el estado real al cierre.</p>
+<p><strong>Spoiler:</strong> en este equipo, la única vía que funcionó de punta a punta fue el navegador. Las apps y el plugin se toparon con DDoS-Guard.</p>
+<h2 id="contexto-del-equipo">Contexto del equipo</h2>
+<ul>
+<li><strong>Moto G4</strong> (<code>athene</code>), Android <strong>7.0</strong> (API 24), <code>armeabi-v7a</code>.</li>
+<li><strong>KOReader</strong> <code>v2026.07.1</code> (paquete <code>org.koreader.launcher</code>), instalado el 01/12/2026.</li>
+<li>Conexión por <strong>ADB over Wi-Fi</strong>, equipo en <code>192.168.0.65:5555</code>.</li>
+<li>La PC desde la que se trabajó: Arch Linux, en <code>192.168.0.201</code>.</li>
+</ul>
+<h2 id="1-conectarse-por-adb">1. Conectarse por ADB</h2>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>adb connect 192.168.0.65:5555
+</span></span><span style="display:flex;"><span>adb devices -l
+</span></span></code></pre></div><p>La sesión ya estaba autorizada (había una <code>~/.android/adbkey</code>), así que el equipo apareció directo:</p>
+<pre tabindex="0"><code>192.168.0.65:5555  device product:athene model:Moto_G__4_ device:athene
+</code></pre><p>Datos útiles del equipo:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>adb shell <span style="color:#e6db74">&#34;getprop ro.product.model; getprop ro.build.version.release; getprop ro.product.cpu.abi&#34;</span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># Moto G (4) / 7.0 / armeabi-v7a</span>
+</span></span></code></pre></div><h2 id="2-koreader-y-la-carpeta-de-plugins">2. KOReader y la carpeta de plugins</h2>
+<p>KOReader crea su estructura recién en el primer arranque. Antes de abrirlo no existía <code>/sdcard/koreader</code>; después aparecieron <code>plugins/</code>, <code>settings/</code>, <code>cache/</code>, etc.</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>adb shell <span style="color:#e6db74">&#34;ls /sdcard/koreader&#34;</span>
+</span></span><span style="display:flex;"><span>adb shell <span style="color:#e6db74">&#34;ls /sdcard/koreader/plugins&#34;</span>
+</span></span></code></pre></div><p>La ruta correcta para plugins es:</p>
+<pre tabindex="0"><code>/sdcard/koreader/plugins/&lt;nombre&gt;.koplugin/
+</code></pre><p>La carpeta <strong>tiene que terminar en <code>.koplugin</code></strong>. Si descomprimís el ZIP que baja GitHub, queda como <code>annasarchive.koplugin-main</code> y KOReader la ignora en silencio.</p>
+<h2 id="3-instalar-annasarchivekoplugin">3. Instalar <code>annasarchive.koplugin</code></h2>
+<p>Se usó la última release disponible al momento: <strong>v0.1.4</strong> (22/11/2026), del repo <code>bitesized/annasarchive.koplugin</code>. El ZIP ya trae la carpeta bien nombrada.</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span><span style="color:#75715e"># descargar la release y descomprimirla en el host</span>
+</span></span><span style="display:flex;"><span>curl -fL -o plugin.zip <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  https://github.com/bitesized/annasarchive.koplugin/releases/download/v0.1.4/annasarchive.koplugin-v0.1.4.zip
+</span></span><span style="display:flex;"><span>python3 -c <span style="color:#e6db74">&#34;import zipfile; zipfile.ZipFile(&#39;plugin.zip&#39;).extractall(&#39;.&#39;)&#34;</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># copiarla al teléfono</span>
+</span></span><span style="display:flex;"><span>adb push annasarchive.koplugin /sdcard/koreader/plugins/
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># reiniciar KOReader para que lo cargue</span>
+</span></span><span style="display:flex;"><span>adb shell <span style="color:#e6db74">&#34;am force-stop org.koreader.launcher&#34;</span>
+</span></span><span style="display:flex;"><span>adb shell <span style="color:#e6db74">&#34;am start -n org.koreader.launcher/.MainActivity&#34;</span>
+</span></span></code></pre></div><p>En el log de KOReader aparece:</p>
+<pre tabindex="0"><code>Looking for plugins in directory: /storage/emulated/0/koreader/plugins/
+PluginLoader: annasarchive name in _meta.lua, is deprecated and will be ignored.
+</code></pre><p>Ese aviso es inofensivo: KOReader 2026.07 ignora el campo <code>name</code> de <code>_meta.lua</code>, pero carga el plugin igual.</p>
+<h2 id="4-el-problema-que-nadie-menciona-el-plugin-no-habla-con-annas-archive">4. El problema que nadie menciona: el plugin no habla con Anna&rsquo;s Archive</h2>
+<p>El plugin es solo un cliente. No hace búsquedas ni descargas por sí mismo: necesita un servicio aparte, <strong><code>annas-archive-api</code></strong> (del mismo autor), que:</p>
+<ol>
+<li>Inicia sesión en Anna&rsquo;s Archive con tu <strong>secret key</strong> para saltar el challenge de DDoS-Guard.</li>
+<li>Scrapea la página de resultados y la convierte en JSON.</li>
+<li>Resuelve el <code>md5</code> de cada libro contra <code>fast_download.json</code> para obtener la URL final.</li>
+</ol>
+<p>El flujo real es:</p>
+<pre tabindex="0"><code>KOReader + plugin  ──HTTP──▶  annas-archive-api  ──HTTPS──▶  Anna&#39;s Archive
+</code></pre><p>Sin ese servicio, el menú <strong>Anna&rsquo;s Archive</strong> aparece en KOReader pero cualquier búsqueda falla. Además hacen falta dos datos:</p>
+<ul>
+<li>Un <strong>TLD de mirror</strong> válido (se manda la key a ese mirror).</li>
+<li>La <strong>secret key</strong> de la cuenta.</li>
+</ul>
+<h3 id="mirrors-los-dominios-viejos-están-muertos">Mirrors: los dominios viejos están muertos</h3>
+<p>Prueba desde la PC:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span><span style="color:#66d9ef">for</span> d in annas-archive.org annas-archive.gd annas-archive.pk annas-archive.gl annas-archive.se; <span style="color:#66d9ef">do</span>
+</span></span><span style="display:flex;"><span>  printf <span style="color:#e6db74">&#34;%-22s &#34;</span> <span style="color:#e6db74">&#34;</span>$d<span style="color:#e6db74">&#34;</span>
+</span></span><span style="display:flex;"><span>  curl -sS -o /dev/null -m <span style="color:#ae81ff">12</span> -w <span style="color:#e6db74">&#34;%{http_code}\n&#34;</span> <span style="color:#e6db74">&#34;https://</span>$d<span style="color:#e6db74">/&#34;</span>
+</span></span><span style="display:flex;"><span><span style="color:#66d9ef">done</span>
+</span></span></code></pre></div><p>Resultado del día:</p>
+<table>
+	<thead>
+			<tr>
+					<th>Dominio</th>
+					<th>HTTP</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td><code>annas-archive.org</code></td>
+					<td>000 (no responde)</td>
+			</tr>
+			<tr>
+					<td><code>annas-archive.se</code></td>
+					<td>000 (no responde)</td>
+			</tr>
+			<tr>
+					<td><code>annas-archive.gd</code></td>
+					<td><strong>200</strong></td>
+			</tr>
+			<tr>
+					<td><code>annas-archive.pk</code></td>
+					<td><strong>200</strong></td>
+			</tr>
+			<tr>
+					<td><code>annas-archive.gl</code></td>
+					<td><strong>200</strong></td>
+			</tr>
+	</tbody>
+</table>
+<p>O sea: <code>.org</code> y <code>.se</code> están muertos; los mirrors vivos son <code>.gd</code>, <code>.pk</code> y <code>.gl</code>. Cuidado: Anna&rsquo;s Archive rota dominios y los viejos se re-registran. Antes de cambiar el TLD, conviene verificar la lista actual en la página de Wikipedia de Anna&rsquo;s Archive, porque <strong>la key viaja a ese dominio</strong>.</p>
+<h2 id="5-android-7-no-tiene-wget-parche-a-curl">5. Android 7 no tiene <code>wget</code>: parche a <code>curl</code></h2>
+<p>El plugin descarga las portadas y los libros con <code>wget</code>. En el Moto G4:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>adb shell <span style="color:#e6db74">&#34;command -v wget&#34;</span>   <span style="color:#75715e"># vacío</span>
+</span></span><span style="display:flex;"><span>adb shell <span style="color:#e6db74">&#34;ls /system/bin | grep curl&#34;</span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># /system/bin/curl</span>
+</span></span></code></pre></div><p>No hay <code>wget</code>, pero sí <code>curl</code> 7.50.1 (BoringSSL). Así que se parchearon las dos invocaciones de <code>main.lua</code>:</p>
+<p>Portadas (antes):</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-lua" data-lang="lua"><span style="display:flex;"><span><span style="color:#e6db74">&#34;(wget -q -T %d -t 1 --no-check-certificate -O %s %s&#34;</span>
+</span></span></code></pre></div><p>Después:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-lua" data-lang="lua"><span style="display:flex;"><span><span style="color:#e6db74">&#34;(curl -s -L -k --max-time %d -o %s %s&#34;</span>
+</span></span></code></pre></div><p>Descarga del libro (antes):</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-lua" data-lang="lua"><span style="display:flex;"><span><span style="color:#e6db74">&#34;wget -q -T %d -t %d --no-check-certificate -O %s %s &amp; echo $! &gt; %s;&#34;</span>
+</span></span></code></pre></div><p>Después:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-lua" data-lang="lua"><span style="display:flex;"><span><span style="color:#e6db74">&#34;curl -s -L -k --retry %d --speed-time %d --speed-limit 1 -o %s %s &amp; echo $! &gt; %s;&#34;</span>
+</span></span></code></pre></div><p>La idea del segundo cambio es imitar el comportamiento de <code>wget</code>:</p>
+<ul>
+<li><code>--retry 3</code> ≈ <code>-t 3</code>.</li>
+<li><code>--speed-time 30 --speed-limit 1</code> ≈ <code>-T 30</code> (aborta si lleva 30 s por debajo de 1 byte/s, sin matar una descarga grande que avanza lento).</li>
+<li><code>-L</code> para seguir redirecciones y <code>-k</code> porque el curl viejo de Android no valida bien los certificados modernos.</li>
+</ul>
+<p>Validación de sintaxis en el host:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>luac -p annasarchive.koplugin/main.lua
+</span></span></code></pre></div><p>Y prueba de que <code>curl</code> funciona por HTTPS en el teléfono:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>adb shell <span style="color:#e6db74">&#34;curl -s -L -k --max-time 15 -o /sdcard/koreader/cache/test.txt https://example.com&#34;</span>
+</span></span></code></pre></div><p>Descargó los 577 bytes de <code>example.com</code> sin problema.</p>
+<h2 id="6-el-detalle-incómodo-el-tls-viejo-de-android-7">6. El detalle incómodo: el TLS viejo de Android 7</h2>
+<p>Acá apareció el problema más importante. El <code>curl</code> del sistema <strong>no puede negociar TLS con los mirrors de Anna&rsquo;s Archive</strong>:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>adb shell <span style="color:#e6db74">&#34;curl -vk -m 20 -o /dev/null https://annas-archive.gd/&#34;</span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># TLSv1.2 (IN), TLS alert, Server hello (2):</span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># error:1000042e:SSL routines:OPENSSL_internal:TLSV1_ALERT_PROTOCOL_VERSION</span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># curl: (35)</span>
+</span></span></code></pre></div><p>El equipo llega a resolver el DNS, pero el servidor rechaza el handshake. No es la red: es la pila TLS vieja del Android 7 (BoringSSL 2016). Con <code>example.com</code> funciona; con los mirrors, no.</p>
+<p>Consecuencia práctica:</p>
+<ul>
+<li>Cualquier cosa que use el <code>curl</code>/TLS del sistema contra Anna&rsquo;s Archive va a fallar.</li>
+<li>Las apps que traen su <strong>propia</strong> pila TLS (Flutter/Dart, Node) no tienen este problema.</li>
+<li>El plan de correr <code>annas-archive-api</code> dentro de <strong>Termux</strong> sigue siendo viable, porque Node trae su propio OpenSSL. Pero la descarga final del libro, si la hace el plugin con el <code>curl</code> del sistema, volvería a chocar con el mismo límite. La salida limpia es que el servidor local sirva el archivo por HTTP a <code>127.0.0.1</code>, o portar la descarga a LuaSocket TLS dentro del plugin.</li>
+</ul>
+<h2 id="7-el-servidor-local-el-plugin-no-habla-con-annas-archive">7. El servidor local: el plugin no habla con Anna&rsquo;s Archive</h2>
+<p><code>annasarchive.koplugin</code> no scrapea el sitio. Espera un servidor HTTP propio (<code>annas-archive-api</code>, Node &gt;= 20) que hace login, busca y resuelve la descarga. Sin ese servicio, el plugin no tiene a quién preguntarle.</p>
+<p>El plan era correrlo dentro del teléfono para no depender de la PC:</p>
+<pre tabindex="0"><code>KOReader (plugin) ──HTTP──▶ 127.0.0.1:3000 (Node en Termux) ──HTTPS──▶ mirror
+</code></pre><p>Y se hizo:</p>
+<ul>
+<li>
+<p><strong>Termux 0.118.3</strong> (<code>com.termux</code>), compatible con Android 7.</p>
+</li>
+<li>
+<p><strong>Node 24.22.3</strong> (<code>nodejs-lts</code>, paquete <code>arm</code>, 32 bits). Al arrancar fallaba con:</p>
+<pre tabindex="0"><code>CANNOT LINK EXECUTABLE &#34;node&#34;: cannot locate symbol &#34;_ZNSt6__ndk113__hash_memoryEPKvj&#34;
+</code></pre><p>Se resolvió actualizando <code>libc++</code> a la versión 30.</p>
+</li>
+<li>
+<p>El API se extrajo en <code>~/annas-archive-api</code> y se instaló con <code>npm install --omit=dev</code> (90 paquetes).</p>
+</li>
+<li>
+<p>Arrancó y respondió:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>curl http://127.0.0.1:3000/api/health
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># {&#34;ok&#34;:true}</span>
+</span></span></code></pre></div></li>
+<li>
+<p>El plugin quedó configurado en <code>/sdcard/koreader/settings/annasarchive.lua</code> con <code>api_host=127.0.0.1</code>, <code>api_port=3000</code>, <code>anna_tld=gd</code>.</p>
+</li>
+</ul>
+<p>O sea: la parte de infraestructura <strong>funcionó</strong>. Node corrió en un Android 7 de 32 bits y el servidor respondió. Lo que falló fue lo de abajo.</p>
+<h2 id="8-por-qué-todo-termina-en-ddos-guard">8. Por qué todo termina en DDoS-Guard</h2>
+<p>Este es el punto que no aparece en los tutoriales.</p>
+<p>Los mirrors vivos (<code>annas-archive.gd</code>, <code>.pk</code>, <code>.gl</code>) están detrás de <strong>DDoS-Guard</strong>. Cuando un cliente HTTP pide la búsqueda, la respuesta es:</p>
+<pre tabindex="0"><code>GET /search?q=0xword
+302 → /search?q=0xword&amp;check=1
+403 → página &#34;Checking your browser&#34;
+</code></pre><p>El 403 no es un bloqueo por IP: es un <strong>challenge de JavaScript</strong> que hay que ejecutar para obtener la cookie. Un cliente HTTP no ejecuta JavaScript, así que nunca pasa. El API lo reporta tal cual:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-json" data-lang="json"><span style="display:flex;"><span>{<span style="color:#f92672">&#34;error&#34;</span>:<span style="color:#e6db74">&#34;Anna&#39;s Archive served a bot check instead of results...&#34;</span>}
+</span></span></code></pre></div><p><strong>Chrome sí lo pasa</strong>, en unos 15–30 segundos. Por eso desde el navegador la búsqueda <code>0xword</code> devuelve <strong>23 resultados</strong>, y desde la app o el plugin no devuelve nada.</p>
+<p>No hay atajo limpio:</p>
+<ul>
+<li>Resolver el challenge requiere un navegador headless (o reusar la cookie de Chrome, que caduca y está atada a IP + user-agent).</li>
+<li>Incluso si se resolviera, el <code>curl</code> del sistema en Android 7 no negocia TLS con estos mirrors (<code>TLSV1_ALERT_PROTOCOL_VERSION</code>). Node sí, porque trae su propio OpenSSL; Chrome también.</li>
+</ul>
+<h2 id="9-openlib-y-openlibextended-libgen-sí-annas-no">9. Openlib y OpenlibExtended: Libgen sí, Anna&rsquo;s no</h2>
+<p>Se instalaron los APK <strong>armeabi-v7a</strong>:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>adb install -r openlib-v7a.apk          <span style="color:#75715e"># dstark5/Openlib v1.0.11</span>
+</span></span><span style="display:flex;"><span>adb install -r openlibext-v7a.apk       <span style="color:#75715e"># warreth/OpenlibExtended v1.8.2</span>
+</span></span></code></pre></div><table>
+	<thead>
+			<tr>
+					<th>App</th>
+					<th>Paquete</th>
+					<th>Versión</th>
+					<th>minSdk</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td>Openlib</td>
+					<td><code>com.app.openlib</code></td>
+					<td>1.0.11</td>
+					<td>21</td>
+			</tr>
+			<tr>
+					<td>OpenlibExtended</td>
+					<td><code>dev.wath.openlibextended</code></td>
+					<td>1.8.2</td>
+					<td>24</td>
+			</tr>
+	</tbody>
+</table>
+<p>Openlib original quedó viejo: su <code>libapp.so</code> tiene hardcodeado <code>https://annas-archive.se</code>, que ya no responde. OpenlibExtended soporta varias fuentes y es la que tiene sentido.</p>
+<p><strong>Resultado de las búsquedas:</strong></p>
+<ul>
+<li>
+<p>Fuente <strong>Anna&rsquo;s Archive</strong> → <code>Network error occurred</code>. Es DDoS-Guard otra vez.</p>
+</li>
+<li>
+<p>Fuente <strong>Library Genesis</strong> → funciona. Buscando <code>Chema Alonso</code> aparecieron tres libros de <strong>0xWord</strong>:</p>
+<pre tabindex="0"><code>Metasploit para Pentesters     — 0xword — Spanish — PDF
+Metasploit para Pentesters 3   — 0xword — Spanish — PDF
+Pentesting con Foca            — 0xword — Chema Alonso — PDF
+</code></pre></li>
+</ul>
+<p>Así que la app <strong>sí sirve</strong> para encontrar 0xWord, pero solo lo que está indexado en Libgen. El catálogo completo de Anna&rsquo;s Archive no.</p>
+<p><strong>El botón de descarga, en cambio, no sirve.</strong> &ldquo;Manual Download&rdquo; y &ldquo;Abrir en el sitio&rdquo; apuntan a un proxy (<code>yqrii5.org/md5/...</code>) que responde:</p>
+<pre tabindex="0"><code>Link expired or invalid. Get a new link on Anna&#39;s Archive...
+</code></pre><p>El link caduca y el proxy no lo regenera. La descarga hay que hacerla a mano desde la ficha de Libgen.</p>
+<h2 id="10-la-descarga-que-sí-funcionó">10. La descarga que sí funcionó</h2>
+<p>Con el MD5 de <em>Pentesting con Foca</em> (<code>27076b48740b893adeb0fd6aee3dd379</code>), el flujo directo por Libgen:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span><span style="color:#75715e"># 1. La ficha entrega un enlace get.php con key</span>
+</span></span><span style="display:flex;"><span>curl <span style="color:#e6db74">&#34;https://libgen.li/ads.php?md5=27076b48740b893adeb0fd6aee3dd379&#34;</span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># → href=&#34;get.php?md5=...&amp;key=FASQXCYSXBJV8BAK&#34;</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># 2. get.php redirige al CDN</span>
+</span></span><span style="display:flex;"><span>curl -I <span style="color:#e6db74">&#34;https://libgen.li/get.php?md5=...&amp;key=...&#34;</span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># 307 → https://cdn5.booksdl.lc/get.php?md5=...&amp;key=...</span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># 200 → 43.170.309 bytes, application/octet-stream</span>
+</span></span></code></pre></div><p>El PDF bajó entero (43 MB) y se abrió en KOReader: portada, página legal de 0xWord Computing (2016) e índice con los capítulos de DNS, fingerprinting y búsqueda de vulnerabilidades. <strong>Leer funciona.</strong></p>
+<p>Detalle: los enlaces <code>get.php?...&amp;key=...</code> <strong>caducan</strong>. Siempre hay que entrar por la ficha (<code>ads.php</code>) y sacar el enlace fresco.</p>
+<h2 id="11-los-clientes-de-libgen-que-no-sirven">11. Los clientes de Libgen que no sirven</h2>
+<p>Se probó <strong>Aurora</strong> (<code>com.funkymuse.aurora</code>, 1.2.0, el único cliente Libgen open source con releases). Se instala, pero <strong>crashea al abrir en Android 7</strong>: usa <code>WindowInsetsAnimation$Callback</code>, una API de Android 11 (API 30). Desinstalado.</p>
+<p>La otra opción, <strong>LibGen Mobile</strong> (F-Droid), está abandonada desde 2021 y depende de un servidor que ya no existe.</p>
+<p>Moraleja: para Libgen no hace falta app. O se usa la fuente dentro de OpenlibExtended, o se entra a <code>libgen.li</code> en Chrome.</p>
+<h2 id="12-y-opencode-en-el-teléfono">12. ¿Y OpenCode en el teléfono?</h2>
+<p>Se verificó: <strong>no</strong>. El paquete <code>opencode-ai</code> publica binarios solo para:</p>
+<pre tabindex="0"><code>linux-x64, linux-arm64, darwin-x64, darwin-arm64, windows-x64, windows-arm64 (+ musl)
+</code></pre><p>No hay build <code>armv7</code> ni para Android. Este equipo es <code>armeabi-v7a</code>, así que no hay nada que instalar. La alternativa sería correr OpenCode en la PC y conectarse desde el teléfono (<code>opencode serve --hostname 0.0.0.0 --port 4096</code> con <code>OPENCODE_PASSWORD</code>, o <code>opencode pair</code>), pero eso vuelve a depender de que la PC esté encendida.</p>
+<h2 id="13-la-secret-key-de-annas-archive">13. La secret key de Anna&rsquo;s Archive</h2>
+<p>Se obtiene desde la cuenta:</p>
+<ol>
+<li>Entrar al mirror vigente (por ejemplo <code>annas-archive.gd</code>) e iniciar sesión.</li>
+<li>Ir a <code>/account</code>.</li>
+<li>Ahí está la <strong>secret key</strong>. No es la contraseña: autoriza las descargas rápidas.</li>
+</ol>
+<p>Cuidados:</p>
+<ul>
+<li><strong>No publicarla.</strong> Con esa clave se puede iniciar sesión y gastar descargas.</li>
+<li>Se envía al mirror que se use. Si el dominio está mal o fue re-registrado, la clave queda expuesta.</li>
+<li>Durante estas pruebas la clave se envió sin querer a <code>annas-archive.li</code>, que resultó ser un <strong>dominio en venta</strong>, no un mirror. Hay que <strong>rotarla</strong>: generar una nueva desde <code>/account</code> en un dominio oficial y actualizarla donde se use.</li>
+<li>En la PC quedó en <code>~/annas-archive-secret-key.txt</code>, con permisos <code>600</code>.</li>
+</ul>
+<p>En este artículo no se incluye la clave.</p>
+<h2 id="14-estado-final-y-limpieza">14. Estado final y limpieza</h2>
+<p>Lo que funcionó de punta a punta:</p>
+<ul>
+<li><strong>Chrome</strong> en el teléfono: Anna&rsquo;s Archive (pasa DDoS-Guard) y Libgen.</li>
+<li><strong>KOReader</strong>: abre PDF/EPUB descargados, sin problemas.</li>
+<li><strong>Node + <code>annas-archive-api</code> en Termux</strong>: corre y responde health (aunque no puede buscar).</li>
+</ul>
+<p>Lo que se desinstaló al cerrar, porque no aportaba sobre el navegador:</p>
+<ul>
+<li>Openlib (<code>com.app.openlib</code>) y OpenlibExtended (<code>dev.wath.openlibextended</code>).</li>
+<li>Plugin <code>annasarchive.koplugin</code> y su archivo de settings.</li>
+<li>Node y el API dentro de Termux.</li>
+</ul>
+<p>Quedaron <strong>~500 MB libres</strong> de 11 GB (96 % usado). El PDF de prueba sigue en <code>/sdcard/Download/Pentesting_con_Foca_Chema_Alonso.pdf</code>.</p>
+<h2 id="15-la-receta-que-queda">15. La receta que queda</h2>
+<pre tabindex="0"><code>Chrome → annas-archive.gl (o .gd / .pk) o libgen.li
+       → buscar por título, autor o ISBN
+       → abrir la ficha
+       → descargar PDF/EPUB
+       → abrirlo en KOReader desde Descargas
+</code></pre><p>Es manual, sí. En un Android 7 de 32 bits, con DDoS-Guard de por medio, no hay forma de automatizarlo sin un navegador real.</p>
+<h2 id="enlaces">Enlaces</h2>
+<h3 id="annas-archive">Anna&rsquo;s Archive</h3>
+<ul>
+<li><a href="https://annas-archive.gd">https://annas-archive.gd</a> — mirror (DDoS-Guard)</li>
+<li><a href="https://annas-archive.pk">https://annas-archive.pk</a> — mirror (DDoS-Guard)</li>
+<li><a href="https://annas-archive.gl">https://annas-archive.gl</a> — mirror (DDoS-Guard)</li>
+<li><a href="https://software.annas-archive.gl">https://software.annas-archive.gl</a> — sección software</li>
+<li><a href="https://annas-archive.org">https://annas-archive.org</a> — muerto</li>
+<li><a href="https://annas-archive.se">https://annas-archive.se</a> — muerto (lo usa Openlib viejo)</li>
+<li><code>annas-archive.li</code> — <strong>NO USAR</strong>: dominio en venta</li>
+<li><a href="https://es.wikipedia.org/wiki/Anna%27s_Archive">https://es.wikipedia.org/wiki/Anna%27s_Archive</a> — lista oficial de dominios (rotan)</li>
+</ul>
+<h3 id="library-genesis">Library Genesis</h3>
+<ul>
+<li><a href="https://libgen.li">https://libgen.li</a> — mirror principal</li>
+<li><a href="https://libgen.bz">https://libgen.bz</a> — mirror</li>
+<li><a href="https://libgen.vg">https://libgen.vg</a> — mirror</li>
+<li><a href="https://libgen.la">https://libgen.la</a> — con Cloudflare</li>
+<li><a href="https://libgen.gl">https://libgen.gl</a> — con Cloudflare</li>
+</ul>
+<h3 id="z-library">Z-Library</h3>
+<ul>
+<li><a href="https://z-lib.gd">https://z-lib.gd</a></li>
+<li><a href="https://z-lib.gl">https://z-lib.gl</a></li>
+<li><a href="https://library-access.sk">https://library-access.sk</a></li>
+</ul>
+<h3 id="welib">WeLib</h3>
+<ul>
+<li><a href="https://welib.org">https://welib.org</a></li>
+</ul>
+<h3 id="proyectos">Proyectos</h3>
+<ul>
+<li><a href="https://github.com/bitesized/annasarchive.koplugin">https://github.com/bitesized/annasarchive.koplugin</a></li>
+<li><a href="https://github.com/bitesized/annas-archive-api">https://github.com/bitesized/annas-archive-api</a></li>
+<li><a href="https://github.com/dstark5/Openlib">https://github.com/dstark5/Openlib</a></li>
+<li><a href="https://github.com/warreth/OpenlibExtended">https://github.com/warreth/OpenlibExtended</a></li>
+<li><a href="https://github.com/FunkyMuse/Aurora">https://github.com/FunkyMuse/Aurora</a> — no arranca en Android 7</li>
+<li><a href="https://f-droid.org/packages/com.manuelvargastapia.libgen">https://f-droid.org/packages/com.manuelvargastapia.libgen</a> — abandonada</li>
+</ul>
+<h2 id="comandos-que-sirvieron">Comandos que sirvieron</h2>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span><span style="color:#75715e"># ADB</span>
+</span></span><span style="display:flex;"><span>adb connect 192.168.0.65:5555
+</span></span><span style="display:flex;"><span>adb devices -l
+</span></span><span style="display:flex;"><span>adb install -r app.apk
+</span></span><span style="display:flex;"><span>adb shell am force-stop org.koreader.launcher
+</span></span><span style="display:flex;"><span>adb shell am start -n org.koreader.launcher/.MainActivity
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># Ver la pantalla sin verla: captura + OCR</span>
+</span></span><span style="display:flex;"><span>adb exec-out screencap -p &gt; screen.png
+</span></span><span style="display:flex;"><span>tesseract screen.png stdout -l spa+eng --psm <span style="color:#ae81ff">6</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># Leer la UI (Flutter expone los textos como content-desc)</span>
+</span></span><span style="display:flex;"><span>adb shell <span style="color:#e6db74">&#34;uiautomator dump /sdcard/ui.xml&#34;</span>
+</span></span><span style="display:flex;"><span>adb shell <span style="color:#e6db74">&#34;cat /sdcard/ui.xml&#34;</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># Abrir un archivo en KOReader</span>
+</span></span><span style="display:flex;"><span>adb shell <span style="color:#e6db74">&#34;am start -a android.intent.action.VIEW \
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  -d &#39;file:///sdcard/Download/libro.pdf&#39; -t application/pdf \
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  -p org.koreader.launcher&#34;</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># Termux (escribir comandos por ADB)</span>
+</span></span><span style="display:flex;"><span>adb shell input text <span style="color:#e6db74">&#39;comando%ssin%sespacios&#39;</span>
+</span></span><span style="display:flex;"><span>adb shell input keyevent <span style="color:#ae81ff">66</span>
+</span></span></code></pre></div><p>Método: como el agente no puede &ldquo;ver&rdquo; imágenes, la pantalla se manejó con <code>uiautomator dump</code> para obtener textos y <code>bounds</code>, y con <code>tesseract</code> sobre capturas para lo que la UI no exponía. Con eso se completó el onboarding, se hicieron las búsquedas y se navegó la app sin tocar el teléfono a mano.</p>
+<h2 id="nota">Nota</h2>
+<p>Anna&rsquo;s Archive es una biblioteca sombra que indexa material con derechos de autor. Usala solo para contenido que tengas derecho a acceder. La parte técnica de este artículo (ADB, KOReader, parches, Termux) es independiente de eso.</p>
+
+  </div>
+  <section class="comments" aria-label="Comentarios">
+  <h2>Comentarios</h2>
+  <script src="https://giscus.app/client.js"
+    data-repo="imlauera/giscus"
+    data-repo-id="R_kgDOV5a80w"
+    data-category="General"
+    data-category-id="DIC_kwDOV5a8084DL1K7"
+    data-mapping="pathname"
+    data-strict="0"
+    data-reactions-enabled="1"
+    data-emit-metadata="0"
+    data-input-position="bottom"
+    data-theme="preferred_color_scheme"
+    data-lang="es"
+    crossorigin="anonymous"
+    async>
+  </script>
+</section>
+</article>
+
+  </main>
+  <footer class="site-footer">
+  <a href="/acerca/">acerca</a> · <a href="/servicios/">servicios</a> ·
+  <a href="/index.xml">rss</a> · 
+  <a href="https://github.com/imlauera/">github</a>
+</footer>
+
+  
+  <script src="/js/tts-reader.js" defer></script>
+  
+  
+</body>
+</html>

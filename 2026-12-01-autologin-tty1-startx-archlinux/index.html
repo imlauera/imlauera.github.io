@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Arrancar X automáticamente en Arch Linux: autologin en tty1, startx y systemd-oomd · Imlauer</title>
+  <meta name="description" content="imlauerandres [at] gmail.com">
+  <link rel="canonical" href="https://imlauera.github.io/2026-12-01-autologin-tty1-startx-archlinux/">
+  <link rel="alternate" type="application/rss+xml" href="https://imlauera.github.io/index.xml" title="Imlauer">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="site-header">
+  <a class="site-title" href="/">Imlauer</a>
+</header>
+
+  <main>
+    
+<article class="post">
+  <h1>Arrancar X automáticamente en Arch Linux: autologin en tty1, startx y systemd-oomd</h1>
+  <p class="meta">
+    <time datetime="2026-12-01">2026-12-01</time>
+    <span class="tags"> · <a href="/tags/archlinux/">archlinux</a>, <a href="/tags/systemd/">systemd</a>, <a href="/tags/xorg/">xorg</a>, <a href="/tags/dwm/">dwm</a>, <a href="/tags/oom/">oom</a></span>
+  </p>
+  
+  
+    
+    
+      
+        
+          
+        
+      
+    
+  
+  
+  
+  
+    
+      
+        
+          
+        
+      
+    
+  
+  
+  
+  
+    
+  
+  
+  
+  
+  <div class="audio-player">
+    <p class="audio-label">Escuchar este artículo</p>
+    <audio controls preload="metadata" src="https://archive.org/download/imlauer-blog-audio-2026-12-01-autologin-tty1-startx-archlinux-fa2065dc/2026-12-01-autologin-tty1-startx-archlinux-17b1af3103.mp3"></audio>
+    <p class="audio-meta"><a href="https://archive.org/download/imlauer-blog-audio-2026-12-01-autologin-tty1-startx-archlinux-fa2065dc/2026-12-01-autologin-tty1-startx-archlinux-17b1af3103.mp3">Descargar MP3</a> · <a href="https://archive.org/details/imlauer-blog-audio-2026-12-01-autologin-tty1-startx-archlinux-fa2065dc">Ver en Internet Archive</a></p>
+  </div>
+  
+  
+  
+  <section class="tts-reader" data-tts-reader>
+  <p class="audio-label">Leer en voz alta (navegador)</p>
+  <div class="tts-controls">
+    <button type="button" data-tts-play>Leer</button>
+    <button type="button" data-tts-pause disabled>Pausar</button>
+    <button type="button" data-tts-stop disabled>Detener</button>
+    <label class="tts-rate">Velocidad
+      <input type="range" min="0.75" max="2" step="0.05" value="1" data-tts-rate>
+      <span data-tts-rate-value>1.00x</span>
+    </label>
+    <label class="tts-voice">Voz
+      <select data-tts-voice></select>
+    </label>
+  </div>
+  <p class="audio-meta" data-tts-status>Listo para leer.</p>
+  <p class="audio-meta">Usa la voz del navegador (Web Speech API). Para descargar MP3, usá el reproductor/descarga cuando esté disponible.</p>
+</section>
+
+  <div class="content">
+    <p>En una instalación mínima de Arch Linux, el arranque termina en una TTY pidiendo usuario y contraseña, y desde ahí hay que ejecutar <code>startx</code> a mano. Si el equipo es de uso personal y arranca siempre en el mismo escritorio (en este caso <code>dwm</code>), se puede saltar ese paso: autologin en <code>tty1</code> y <code>startx</code> automático.</p>
+<p>Además, con poca RAM (este equipo tiene 3,7 GiB), conviene que el sistema reaccione antes de quedar congelado por el OOM del kernel. Para eso se activa <code>systemd-oomd</code>, que vigila la presión de memoria y mata el cgroup culpable.</p>
+<p>Son tres cosas independientes:</p>
+<ol>
+<li>Que <code>systemd</code> abra la <code>tty1</code> con el usuario ya logueado (autologin).</li>
+<li>Que el shell de ese usuario ejecute <code>startx</code> al iniciar.</li>
+<li>Que <code>systemd-oomd</code> actúe cuando la memoria se llena.</li>
+</ol>
+<h2 id="requisitos">Requisitos</h2>
+<p>Tener instalados <code>xorg-server</code> y <code>xorg-xinit</code>, además del escritorio o window manager que se use:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>pacman -Q xorg-server xorg-xinit
+</span></span></code></pre></div><h2 id="1-autologin-en-tty1-con-systemd">1. Autologin en tty1 con systemd</h2>
+<p>En lugar de editar el unit de fábrica (que se pisa en cada actualización de <code>systemd</code>), se usa un <em>drop-in</em> que sobreescribe únicamente el <code>ExecStart</code> de <code>getty@tty1.service</code>:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>sudo mkdir -p /etc/systemd/system/getty@tty1.service.d
+</span></span><span style="display:flex;"><span>sudo tee /etc/systemd/system/getty@tty1.service.d/autologin.conf &gt;/dev/null <span style="color:#e6db74">&lt;&lt;&#39;EOF&#39;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">[Service]
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">ExecStart=
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">ExecStart=-/sbin/agetty -o &#39;-p -f -- \\u&#39; --noclear --autologin arch %I $TERM
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">EOF</span>
+</span></span></code></pre></div><p>Reemplazar <code>arch</code> por el usuario real. La línea <code>ExecStart=</code> vacía es necesaria: sin ella, <code>systemd</code> no permite redefinir el comando y agrega el nuevo en vez de reemplazarlo. El <code>-</code> inicial en <code>ExecStart=-/sbin/agetty ...</code> indica que un fallo del comando no se considera fatal.</p>
+<p>Recargar la configuración de <code>systemd</code>:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>sudo systemctl daemon-reload
+</span></span></code></pre></div><p>Se puede verificar el <code>ExecStart</code> efectivo con:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>systemctl cat getty@tty1.service | grep -A1 <span style="color:#e6db74">&#39;^ExecStart=&#39;</span>
+</span></span></code></pre></div><p>Debe aparecer el bloque original y, al final, el override con <code>--autologin</code>.</p>
+<h2 id="2-startx-automático-desde-el-shell">2. startx automático desde el shell</h2>
+<p>El autologin abre un shell de login en <code>tty1</code>. Basta con que ese shell ejecute <code>startx</code>, pero solo en esa TTY y solo si no hay ya una sesión gráfica. En <code>~/.bash_profile</code>:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span><span style="color:#75715e"># Autostart X on tty1 after autologin</span>
+</span></span><span style="display:flex;"><span><span style="color:#66d9ef">if</span> <span style="color:#f92672">[[</span> -z <span style="color:#e6db74">&#34;</span>$DISPLAY<span style="color:#e6db74">&#34;</span> <span style="color:#f92672">&amp;&amp;</span> -z <span style="color:#e6db74">&#34;</span>$SSH_CONNECTION<span style="color:#e6db74">&#34;</span> <span style="color:#f92672">&amp;&amp;</span> <span style="color:#e6db74">&#34;</span><span style="color:#66d9ef">$(</span>tty<span style="color:#66d9ef">)</span><span style="color:#e6db74">&#34;</span> <span style="color:#f92672">==</span> <span style="color:#e6db74">&#34;/dev/tty1&#34;</span> <span style="color:#f92672">]]</span>; <span style="color:#66d9ef">then</span>
+</span></span><span style="display:flex;"><span>    exec startx -- -keeptty
+</span></span><span style="display:flex;"><span><span style="color:#66d9ef">fi</span>
+</span></span></code></pre></div><p>Detalles importantes:</p>
+<ul>
+<li><code>[ -z &quot;$DISPLAY&quot; ]</code> evita lanzar X si ya hay una sesión gráfica activa.</li>
+<li><code>-z &quot;$SSH_CONNECTION&quot;</code> evita que se dispare en una sesión remota.</li>
+<li><code>[ &quot;$(tty)&quot; = &quot;/dev/tty1&quot; ]</code> limita el autostart a la <code>tty1</code>; por SSH u otras TTY el login sigue siendo normal.</li>
+<li><code>exec startx</code> reemplaza el shell por el servidor X, así no queda un proceso de más colgado.</li>
+<li><code>-- -keeptty</code> pasa la opción al servidor X para que conserve la TTY.</li>
+</ul>
+<p>Si se usa <code>zsh</code>, el equivalente va en <code>~/.zprofile</code> (o <code>~/.zlogin</code>). Si se usa otro shell, en su archivo de inicio de sesión correspondiente.</p>
+<h2 id="3-systemd-oomd-para-cuando-se-llena-la-ram">3. systemd-oomd para cuando se llena la RAM</h2>
+<p><code>systemd-oomd</code> usa el <em>Pressure Stall Information</em> (PSI) del kernel para detectar cuándo los procesos pasan demasiado tiempo esperando memoria o swap. En vez de esperar a que el kernel entre en el OOM killer clásico (que puede congelar el equipo durante minutos), <code>systemd-oomd</code> mata un cgroup completo cuando se supera un umbral.</p>
+<p>Arch trae <code>systemd-oomd</code> dentro del paquete <code>systemd</code>, pero viene desactivado:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>sudo systemctl enable --now systemd-oomd.service
+</span></span></code></pre></div><h3 id="umbral-de-presión">Umbral de presión</h3>
+<p>Se baja el umbral por defecto (60 % durante 30 s) a 80 % durante 10 s. Con 3,7 GiB de RAM y 7,6 GiB de swap, 10 segundos de presión sostenida ya indican que el sistema está sufriendo:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>sudo mkdir -p /etc/systemd/oomd.conf.d
+</span></span><span style="display:flex;"><span>sudo tee /etc/systemd/oomd.conf.d/10-local.conf &gt;/dev/null <span style="color:#e6db74">&lt;&lt;&#39;EOF&#39;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">[OOM]
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">DefaultMemoryPressureLimit=80%
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">DefaultMemoryPressureDurationSec=10s
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">EOF</span>
+</span></span></code></pre></div><h3 id="que-oomd-realmente-actúe-sobre-la-sesión">Que oomd realmente actúe sobre la sesión</h3>
+<p>Este es el detalle que se pasa por alto: por defecto <code>ManagedOOMMemoryPressure</code> vale <code>auto</code>, y con <code>auto</code> <code>systemd-oomd</code> <strong>no</strong> monitorea el cgroup. Hay que ponerlo en <code>kill</code> sobre la unidad del usuario:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>sudo mkdir -p /etc/systemd/system/user@.service.d
+</span></span><span style="display:flex;"><span>sudo tee /etc/systemd/system/user@.service.d/oomd.conf &gt;/dev/null <span style="color:#e6db74">&lt;&lt;&#39;EOF&#39;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">[Service]
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">ManagedOOMMemoryPressure=kill
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">EOF</span>
+</span></span></code></pre></div><p>Recargar y comprobar:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>sudo systemctl daemon-reload
+</span></span><span style="display:flex;"><span>oomctl
+</span></span></code></pre></div><p><code>oomctl</code> debe listar <code>/user.slice/user-1000.slice/user@1000.service</code> entre los cgroups monitoreados, con su límite de presión y el uso de memoria actual.</p>
+<h3 id="qué-mata-exactamente">Qué mata exactamente</h3>
+<p><code>systemd-oomd</code> no mata procesos sueltos: elige un cgroup descendiente y le manda <code>SIGKILL</code> a todo lo que haya adentro. Como <code>dwm</code>, <code>falkon</code> y el resto de las apps lanzadas desde <code>startx</code> cuelgan del <em>scope</em> de la sesión, lo más probable es que mate la sesión gráfica completa. El sistema sigue vivo y se puede volver a loguear.</p>
+<p>Si se prefiere que mate solo el proceso que más memoria consume, en lugar de toda la sesión, hay dos caminos:</p>
+<ul>
+<li>Usar <code>earlyoom</code> (<code>sudo pacman -S earlyoom &amp;&amp; sudo systemctl enable --now earlyoom</code>), que elige el proceso con mayor <code>oom_score</code> y lo mata.</li>
+<li>Lanzar las aplicaciones pesadas con <code>systemd-run --user --scope</code>, para que cada una tenga su propio cgroup y <code>systemd-oomd</code> pueda matar solo esa.</li>
+</ul>
+<h2 id="4-reiniciar">4. Reiniciar</h2>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>sudo reboot
+</span></span></code></pre></div><p>Al terminar el arranque, la <code>tty1</code> ya debería entrar sola y abrir el escritorio. <code>systemd-oomd</code> queda activo desde el arranque.</p>
+<h2 id="si-x-falla-evitar-el-bucle-infinito">Si X falla: evitar el bucle infinito</h2>
+<p>Con <code>exec startx</code>, si X no arranca el shell termina y <code>getty</code> lo vuelve a lanzar, entrando en un parpadeo infinito. Recuperación:</p>
+<ul>
+<li><code>Ctrl+Alt+F2</code> para pasar a otra TTY y loguearse normalmente.</li>
+<li>Comentar el bloque de <code>~/.bash_profile</code> para desactivar el autostart.</li>
+<li>Revisar el error concreto en <code>~/.local/share/xorg/Xorg.0.log</code> (o <code>/var/log/Xorg.0.log</code>).</li>
+</ul>
+<p>Una variante más defensiva, que no reintenta en bucle si <code>startx</code> falla, escribe una marca y deja el shell disponible:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span><span style="color:#66d9ef">if</span> <span style="color:#f92672">[[</span> -z <span style="color:#e6db74">&#34;</span>$DISPLAY<span style="color:#e6db74">&#34;</span> <span style="color:#f92672">&amp;&amp;</span> -z <span style="color:#e6db74">&#34;</span>$SSH_CONNECTION<span style="color:#e6db74">&#34;</span> <span style="color:#f92672">&amp;&amp;</span> <span style="color:#e6db74">&#34;</span><span style="color:#66d9ef">$(</span>tty<span style="color:#66d9ef">)</span><span style="color:#e6db74">&#34;</span> <span style="color:#f92672">==</span> <span style="color:#e6db74">&#34;/dev/tty1&#34;</span> <span style="color:#f92672">&amp;&amp;</span> ! -f /tmp/.x-autostart-failed <span style="color:#f92672">]]</span>; <span style="color:#66d9ef">then</span>
+</span></span><span style="display:flex;"><span>    <span style="color:#66d9ef">if</span> startx -- -keeptty; <span style="color:#66d9ef">then</span>
+</span></span><span style="display:flex;"><span>        rm -f /tmp/.x-autostart-failed
+</span></span><span style="display:flex;"><span>    <span style="color:#66d9ef">else</span>
+</span></span><span style="display:flex;"><span>        touch /tmp/.x-autostart-failed
+</span></span><span style="display:flex;"><span>        echo <span style="color:#e6db74">&#34;startx falló; revisar el log de Xorg.&#34;</span>
+</span></span><span style="display:flex;"><span>    <span style="color:#66d9ef">fi</span>
+</span></span><span style="display:flex;"><span><span style="color:#66d9ef">fi</span>
+</span></span></code></pre></div><h2 id="cómo-revertirlo">Cómo revertirlo</h2>
+<p>Quitar el autologin:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>sudo rm /etc/systemd/system/getty@tty1.service.d/autologin.conf
+</span></span><span style="display:flex;"><span>sudo systemctl daemon-reload
+</span></span></code></pre></div><p>Borrar o comentar el bloque de <code>startx</code> en <code>~/.bash_profile</code>.</p>
+<p>Desactivar <code>systemd-oomd</code> y sus overrides:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>sudo systemctl disable --now systemd-oomd.service
+</span></span><span style="display:flex;"><span>sudo rm /etc/systemd/oomd.conf.d/10-local.conf
+</span></span><span style="display:flex;"><span>sudo rm /etc/systemd/system/user@.service.d/oomd.conf
+</span></span><span style="display:flex;"><span>sudo systemctl daemon-reload
+</span></span></code></pre></div><h2 id="notas">Notas</h2>
+<ul>
+<li>El autologin deja la sesión abierta sin contraseña: cualquiera con acceso físico al equipo entra directo. Para un equipo de escritorio personal suele ser aceptable; en un portátil conviene valorarlo.</li>
+<li>Esto no instala un display manager. Es la vía mínima para arrancar X con <code>startx</code> y un window manager como <code>dwm</code>, sin <code>lightdm</code>, <code>gdm</code> ni similares.</li>
+<li><code>systemd-oomd</code> necesita cgroups v2 unificados (el default en Arch) y PSI (kernel 4.20+). El swap ayuda a que tenga tiempo de reaccionar antes de que el sistema se trabe.</li>
+<li>Si en el futuro se migra a un display manager, hay que quitar tanto el drop-in de <code>getty</code> como el <code>startx</code> del perfil del shell para no competir por la <code>tty1</code>.</li>
+</ul>
+
+  </div>
+  <section class="comments" aria-label="Comentarios">
+  <h2>Comentarios</h2>
+  <script src="https://giscus.app/client.js"
+    data-repo="imlauera/giscus"
+    data-repo-id="R_kgDOV5a80w"
+    data-category="General"
+    data-category-id="DIC_kwDOV5a8084DL1K7"
+    data-mapping="pathname"
+    data-strict="0"
+    data-reactions-enabled="1"
+    data-emit-metadata="0"
+    data-input-position="bottom"
+    data-theme="preferred_color_scheme"
+    data-lang="es"
+    crossorigin="anonymous"
+    async>
+  </script>
+</section>
+</article>
+
+  </main>
+  <footer class="site-footer">
+  <a href="/acerca/">acerca</a> · <a href="/servicios/">servicios</a> ·
+  <a href="/index.xml">rss</a> · 
+  <a href="https://github.com/imlauera/">github</a>
+</footer>
+
+  
+  <script src="/js/tts-reader.js" defer></script>
+  
+  
+</body>
+</html>
