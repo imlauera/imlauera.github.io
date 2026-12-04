@@ -654,6 +654,230 @@ Conclusión del autor: el riesgo de seguir usando curvas de 256 bits públicamen
 	</tbody>
 </table>
 <p>En resumen, los comentaristas de Hacker News no llegan a un consenso, pero coinciden en una cosa: <strong>Bitcoin no es inmune a lo que le pase a las curvas elípticas de 128 bits</strong>. La pregunta no es si secp256k1 está rota hoy, sino si el ataque que la IA ha &ldquo;redescubierto&rdquo; es lo suficientemente genérico como para alcanzarla. Y si lo es, la ventaja de Satoshi al elegir una curva no-NIST podría haber sido, irónicamente, irrelevante.</p>
+<hr>
+<h1 id="anexo-dossier-ampliado-diciembre-2026">Anexo: dossier ampliado (diciembre 2026)</h1>
+<p>Este anexo no reemplaza el artículo: lo expande y lo ordena. La idea es separar tres capas que suelen mezclarse en las discusiones sobre la NSA y la criptografía: <strong>lo documentado</strong>, <strong>la inferencia fuerte de expertos</strong> y <strong>el rumor</strong>. Si una afirmación no tiene fuente primaria o cobertura periodística verificable, va marcada explícitamente como especulación.</p>
+<h2 id="1-semáforo-epistémico">1. Semáforo epistémico</h2>
+<table>
+	<thead>
+			<tr>
+					<th>Nivel</th>
+					<th>Qué significa</th>
+					<th>Ejemplos</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td><strong>Documentado</strong></td>
+					<td>Fuente primaria o cobertura de prensa seria</td>
+					<td>Advisory de la NSA, CNSSI 02-15, Dual_EC_DRBG, Crypto AG, NYT/FT</td>
+			</tr>
+			<tr>
+					<td><strong>Inferencia fuerte</strong></td>
+					<td>Conclusión de expertos a partir de evidencia parcial</td>
+					<td>Valsorda: ECC de 256 bits &ldquo;probably broken&rdquo;; ataque clásico, no cuántico</td>
+			</tr>
+			<tr>
+					<td><strong>Rumor</strong></td>
+					<td>Sin evidencia pública, o directamente contradicho</td>
+					<td>&ldquo;RSA-2048 está roto&rdquo;; &ldquo;vaciaron Bitcoin&rdquo;; &ldquo;Satoshi era la NSA&rdquo;</td>
+			</tr>
+	</tbody>
+</table>
+<p>La regla práctica: <strong>un patrón documentado no prueba la conclusión de este caso</strong>. Que la NSA haya debilitado estándares antes hace razonable la sospecha; no la convierte en hecho.</p>
+<h2 id="2-la-anomalía-de-2015">2. La anomalía de 2015</h2>
+<p>El núcleo del caso es una decisión pública que nunca tuvo una explicación pública del todo satisfactoria.</p>
+<ul>
+<li>En <strong>agosto de 2015</strong> la NSA publicó la revisión de Suite B / <strong>CNSSI 02-15</strong>. Sacó <strong>P-256</strong> del conjunto aprobado, dejó <strong>solo P-384</strong> para curvas elípticas, y volvió a admitir <strong>RSA-3072 y DH-3072</strong> como &ldquo;legacy&rdquo;.</li>
+<li>La asimetría es la parte rara: ECC quedó exigiendo <strong>192 bits</strong> (P-384) mientras RSA y DH quedaban en <strong>128 bits</strong> (3072 bits). Si el problema fuera solo la amenaza cuántica, no hay razón para castigar más a ECC que a RSA.</li>
+<li>Koblitz y Menezes escribieron <strong>&ldquo;A Riddle Wrapped in an Enigma&rdquo;</strong> (IACR ePrint 2015/1018) justamente para examinar esa decisión. Su frase: P-256 &ldquo;mysteriously vanished&rdquo;. Consideraron y descartaron varias teorías: que la NSA rompa ECC, que rompa RSA, que rompa PQC, que sea solo burocracia. Su conclusión honesta es que <strong>hay algo raro, pero no sabemos qué</strong>.</li>
+<li>La hipótesis más citada es un ataque <strong>clásico</strong> de complejidad tipo <strong>n^(1/3)</strong> contra el logaritmo discreto en curvas. Eso bajaría P-256 a ~85 bits y P-384 a ~128 bits. Encaja con &ldquo;P-384 o más&rdquo; y con que RSA no esté en la lista de deprecados.</li>
+<li>El contraargumento fuerte está en el mismo paper: si la NSA hubiera tenido un ataque práctico a ECC desde los 90, <strong>habría sido irracional promover ECC durante veinte años</strong>, porque tarde o temprano alguien lo descubre y se le vuelve en contra. Y en los documentos de Snowden <strong>no aparece</strong> que la NSA esté adelantada en ECDLP o factorización.</li>
+</ul>
+<p><strong>Conclusión de esta sección:</strong> &ldquo;lo sabían desde 2015 y lo escondieron&rdquo; es una <strong>hipótesis coherente</strong>, no un hecho probado. Lo que sí está probado es el patrón: la NSA ya debilitó estándares antes.</p>
+<h2 id="3-qué-pasó-realmente-en-2026">3. Qué pasó realmente en 2026</h2>
+<ol>
+<li><strong>21-24 de noviembre</strong>: rumores anónimos en X sobre &ldquo;factoring in P&rdquo;.</li>
+<li><strong>25 de noviembre</strong>: Scott Aaronson publica &ldquo;HOLY SHIT HOLY SHIT HOLY SHIT HOLY SHIT&rdquo; y dice estar &ldquo;virtually certain&rdquo; de que los laboratorios tienen una o más bombas criptográficas guardadas.</li>
+<li><strong>27 de noviembre</strong>: Aaronson acota: el resultado del que tiene información específica <strong>no pone en peligro sistemas desplegados</strong>.</li>
+<li><strong>30 de noviembre</strong>: Anthropic publica su ataque cuántico &ldquo;galáctico&rdquo; a retículos. Teórico, impracticable, <strong>no es RSA</strong>.</li>
+<li><strong>2 de diciembre</strong>: NSA, CISA y ONCD publican el comunicado conjunto; la NSA publica su advisory y pide transición inmediata a PQC. Valsorda lee &ldquo;256-bit ECC roto&rdquo;. Schneier dice que una fuente confiable le dijo que P-256 estaba roto, pero no conoce los detalles.</li>
+<li><strong>3 de diciembre</strong>: NYT reporta que la NSA pidió a OpenAI y Anthropic <strong>pausar o coordinar</strong> la investigación cripto. NIST reafirma ML-KEM/ML-DSA. Una coalición de Big Tech (Amazon, Anthropic, Apple, Cloudflare, Google, Microsoft, OpenAI, Oracle) pide migrar ya.</li>
+<li><strong>4 de diciembre</strong>: el Bitcoin Security Consortium pide que se compartan los hallazgos con los desarrolladores de Bitcoin; nueve devs ponen las firmas post-cuánticas como prioridad.</li>
+</ol>
+<p>Lo importante: <strong>lo que disparó el aviso no es lo que se publicó</strong>. Lo publicado es el ataque a retículos; lo privado es otra cosa, y eso es exactamente lo que la NSA, OpenAI y Anthropic no cuentan. Ahí vive el &ldquo;secreto&rdquo;.</p>
+<h2 id="4-la-opinión-de-george-hotz">4. La opinión de George Hotz</h2>
+<p>Geohot no es un conspiranoico clásico. Es casi lo contrario en un punto clave, y por eso su lectura es más útil que la de Twitter.</p>
+<h3 id="sobre-factorización-marzo-de-2026">Sobre factorización (marzo de 2026)</h3>
+<p>En <a href="https://geohot.github.io/blog/jekyll/update/2026/03/16/polynomial-time-factoring.html"><em>Polynomial Time Factoring Algorithm</em></a>:</p>
+<blockquote>
+<p>&ldquo;It&rsquo;s just a matter of time before AI finds a polynomial time factoring algorithm. [&hellip;] I believe something even stronger, that P = BQP.&rdquo;</p>
+<p>&ldquo;Releasing this algorithm on GitHub will be the greatest (legal) freedom fighting act in history. Immediately it will be impossible to tell who owns what crypto, who can SSH into what computers, and what software iPhones have to run. Asymmetric cryptography has been used to enforce class divides and the enshittification of hardware, and I&rsquo;m kind of hoping it&rsquo;s theoretically impossible.&rdquo;</p>
+<p>&ldquo;If you ever find yourself in possession of this algorithm, release it to the world! Bring about the sacred 50th year of Jubilee.&rdquo;</p>
+</blockquote>
+<p>O sea: si existe, <strong>que se publique</strong>. No que lo esconda un laboratorio.</p>
+<h3 id="sobre-la-conspiración-junio-de-2026">Sobre la conspiración (junio de 2026)</h3>
+<p>En <a href="https://geohot.github.io/blog/jekyll/update/2026/06/23/liminality.html"><em>Liminality</em></a>:</p>
+<blockquote>
+<p>&ldquo;The real secret has always been that they have no secrets. The real conspiracy is not that there&rsquo;s lizard people in a basement controlling everything, it&rsquo;s <em>that there aren&rsquo;t</em>.&rdquo;</p>
+<p>&ldquo;We are all riding on the same bus through the optimization landscape of reality. Shouting at the driver to no avail.&rdquo;</p>
+</blockquote>
+<p>Esa es la inversión total: <strong>no hay un &ldquo;ellos&rdquo; omnisciente</strong>; hay un sistema de incentivos que nadie pilota. Aplicado a la NSA: no es que &ldquo;nos ocultan la verdad por maldad&rdquo;, es que el Estado tiene incentivos estructurales para <strong>gestionar</strong> la información y preservar su ventaja. Eso es más inquietante, no menos.</p>
+<h3 id="sobre-el-riesgo-real-noviembre-de-2026">Sobre el riesgo real (noviembre de 2026)</h3>
+<p>En <a href="https://geohot.github.io/blog/jekyll/update/2026/11/13/first-strike.html"><em>First Strike</em></a>:</p>
+<blockquote>
+<p>&ldquo;…you believe that you can use ASI in a decapitating first strike. I&rsquo;m worried that this is what these people see as the only way out.&rdquo;</p>
+<p>&ldquo;My likelihood of imminent WWIII went up a lot with the nationalization of NVIDIA.&rdquo;</p>
+</blockquote>
+<p>En <a href="https://geohot.github.io/blog/jekyll/update/2026/11/29/dario-amodei.html"><em>Dario Amodei</em></a>:</p>
+<blockquote>
+<p>&ldquo;The only way I see AI going horribly is a singleton [&hellip;] more sovereign entities is better.&rdquo;</p>
+<p>&ldquo;Also who else is excited for the polynomial time factoring algorithm?&rdquo;</p>
+</blockquote>
+<h3 id="de-geohot_politicshtml-transcripción-cruda">De <code>geohot_politics.html</code> (transcripción cruda)</h3>
+<p>Ese archivo es una transcripción con timestamps de un stream, no un ensayo pulido. Dicho eso, algunas frases resumen su postura:</p>
+<blockquote>
+<p>&ldquo;Today we censor information, not by stopping the flow of information but just putting so much irrelevant shit you never see what is real. The rich people have allied with poor people to fuck the middle class even further.&rdquo;</p>
+<p>&ldquo;Money is fake, gold real. [&hellip;] Most software jobs are fake.&rdquo;</p>
+<p>&ldquo;All news is lies.&rdquo; / &ldquo;Elections are rigged.&rdquo; / &ldquo;Deep state.&rdquo; / &ldquo;Elon haters are made by the CIA.&rdquo;</p>
+</blockquote>
+<h3 id="síntesis-de-su-postura">Síntesis de su postura</h3>
+<p>El enemigo no es un club secreto, es la <strong>opacidad estructural</strong>, la captura regulatoria, el rent-seeking y la concentración de cómputo. Su solución no es desclasificar un PDF: es <strong>proliferar la inteligencia y publicar</strong>. Si el algoritmo existe, publicarlo es un acto de liberación; si el Estado pide silencio, eso ya es la señal de que hay algo que el público debería poder auditar.</p>
+<p>Eso choca de frente con la parte de este artículo que dice que &ldquo;la NSA gestiona la verdad&rdquo;. Geohot diría: <strong>no busques al lagarto; mirá los incentivos y publicá el algoritmo.</strong></p>
+<h2 id="5-qué-más-escondieron--la-lista-documentada">5. &ldquo;¿Qué más escondieron?&rdquo; — la lista documentada</h2>
+<p>Esto es lo que sí tiene respaldo, separado por dominio.</p>
+<h3 id="criptografía-y-estándares">Criptografía y estándares</h3>
+<ul>
+<li><strong>Dual_EC_DRBG</strong>: puerta trasera en un estándar NIST, default en RSA BSAFE, y según Reuters <strong>US$10 millones</strong> pagados por la NSA a RSA. El paper de Bernstein, Lange y Niederhagen se llama literalmente <a href="https://eprint.iacr.org/2015/767"><em>Dual EC: A Standardized Back Door</em></a>.</li>
+<li><strong>BULLRUN / SIGINT Enabling Project</strong>: documentos de Snowden muestran que la NSA debilitó estándares, presionó a vendors y evitó cifrado fuerte. Ver <a href="https://www.propublica.org/article/the-nsas-secret-campaign-to-crack-undermine-internet-encryption">ProPublica, 2013</a>.</li>
+<li><strong>Crypto AG / Operation Rubicon</strong>: CIA y BND fueron dueños secretos de la empresa suiza que vendía máquinas de cifrado a unos 120 países entre los 70 y los 90. Revelado en 2020 por <a href="https://www.washingtonpost.com/graphics/2020/world/national-security/cia-crypto-encryption-machines-espionage/">Washington Post</a> y el Deutsches Museum.</li>
+<li><strong>DES S-boxes</strong>: la NSA metió mano en el diseño en los 70. Después se descubrió que resistía criptoanálisis diferencial, pero el proceso fue secreto. No es una backdoor; es diseño opaco.</li>
+<li><strong>Clipper chip (1993)</strong>: backdoor oficial con custodia de llaves. Fracasó.</li>
+<li><strong>Crypto Wars / controles de exportación</strong>: la NSA trató la criptografía fuerte como un arma.</li>
+<li><strong>NOBUS</strong>: doctrina &ldquo;nobody but us&rdquo;: si solo nosotros podemos explotarlo, no lo arreglamos.</li>
+<li><strong>Equation Group / Stuxnet / QUANTUM / FOXACID</strong>: capacidades ofensivas documentadas.</li>
+<li><strong>PRISM, MUSCULAR, XKeyscore, Upstream, Room 641A, ECHELON, SHAMROCK, Venona, Ultra</strong>: vigilancia masiva y sigilo estatal de distintas épocas.</li>
+</ul>
+<h3 id="el-patrón">El patrón</h3>
+<p>No es &ldquo;una conspiración monolítica&rdquo;. Es un <strong>método repetido</strong>: influir en el estándar, debilitar el default, comprar al vendor, clasificar el porqué y negar la capacidad. Dual_EC y Crypto AG son el mismo modus operandi con cuarenta años de diferencia. Eso es lo que hace creíble la sospecha de 2015, aunque no la pruebe.</p>
+<h3 id="la-tesis-de-1971">La tesis de 1971</h3>
+<p>La parte del artículo sobre el Nixon Shock, <code>Griggs v. Duke Power</code>, las universidades como certificación, el &ldquo;Ghost GDP&rdquo; y la Fed es <strong>otra capa</strong>, más macro y más ideológica. Tiene datos reales detrás (productividad vs. salarios, fiat, concentración de cómputo), pero las relaciones causales son discutibles. No conviene mezclarla con el caso cripto en el mismo bloque: <strong>el caso cripto se sostiene solo y es más fuerte cuando no se contamina con la parte apocalíptica.</strong></p>
+<h2 id="6-los-rumores-ordenados-por-distancia-a-la-evidencia">6. Los rumores, ordenados por distancia a la evidencia</h2>
+<table>
+	<thead>
+			<tr>
+					<th>Rumor</th>
+					<th>Estado</th>
+					<th>Comentario</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td>La NSA sabía de una debilidad ECC desde 2015</td>
+					<td><strong>Plausible, no probado</strong></td>
+					<td>La asimetría P-256/P-384 vs. RSA-3072 es real; Koblitz-Menezes la discuten y no la resuelven.</td>
+			</tr>
+			<tr>
+					<td>El ataque es clásico, no cuántico</td>
+					<td><strong>Inferencia fuerte</strong></td>
+					<td>Valsorda: si fuera cuántico, el aviso hablaría de progreso en CRQC; no lo hace.</td>
+			</tr>
+			<tr>
+					<td>P-256/X25519/Ed25519 están rotas</td>
+					<td><strong>No confirmado</strong></td>
+					<td>Ni la NSA ni NIST lo dicen. Schneier tiene una fuente; Valsorda lee entre líneas.</td>
+			</tr>
+			<tr>
+					<td>RSA-2048 está roto</td>
+					<td><strong>Falso por ahora</strong></td>
+					<td>FT: los hallazgos no comprometen RSA-2048. Rob Joyce: &ldquo;no break of RSA&rdquo;.</td>
+			</tr>
+			<tr>
+					<td>OpenAI/Anthropic tienen factoring en P y lo esconden</td>
+					<td><strong>Rumor</strong></td>
+					<td>Aaronson &ldquo;virtually certain&rdquo; de bombas; después acota. No hay paper.</td>
+			</tr>
+			<tr>
+					<td>La NSA les pidió pausar/coordinar</td>
+					<td><strong>Reportado</strong></td>
+					<td>NYT y FT, no confirmado por las partes.</td>
+			</tr>
+			<tr>
+					<td>El gobierno oculta el ataque para vigilar</td>
+					<td><strong>Hipótesis</strong></td>
+					<td>Incentivo plausible, pero el aviso público <strong>destruye</strong> la ventaja de vigilancia si existía. La tesis de este artículo (los LLMs hacen insostenible el secreto) explica mejor por qué avisan.</td>
+			</tr>
+			<tr>
+					<td>Bitcoin/secp256k1 está roto</td>
+					<td><strong>No confirmado</strong></td>
+					<td>No fue nombrada; si el ataque es genérico a 128 bits, cae igual.</td>
+			</tr>
+			<tr>
+					<td>Satoshi era la NSA / la CIA creó Bitcoin</td>
+					<td><strong>Especulación sin evidencia</strong></td>
+					<td>La elección de secp256k1 es interesante, no probatoria.</td>
+			</tr>
+			<tr>
+					<td>&ldquo;Ellos&rdquo; tienen un plan maestro desde 1971</td>
+					<td><strong>Narrativa</strong></td>
+					<td>Geohot la invierte: no hay &ldquo;ellos&rdquo;, hay un bus sin conductor.</td>
+			</tr>
+	</tbody>
+</table>
+<h2 id="7-addendum-bitcoin-qué-dice-la-cobertura-del-4-de-diciembre">7. Addendum Bitcoin: qué dice la cobertura del 4 de diciembre</h2>
+<p>La sección de arriba se basa en los comentarios de Hacker News. La cobertura posterior agrega matices importantes.</p>
+<ul>
+<li>El <strong>Bitcoin Security Consortium</strong> (BlackRock, Coinbase, Fidelity Digital Assets, Strategy) dijo que <strong>ningún resultado público muestra un ataque práctico a secp256k1</strong>, y pidió que los hallazgos secretos se compartan con los desarrolladores. Nueve devs pusieron las firmas post-cuánticas como prioridad y planean propuestas para fin de enero.</li>
+<li><strong>Valsorda no nombró secp256k1</strong> y ningún comunicado oficial lo nombra. <strong>Adam Back</strong> contraataca: la tabla de curvas de la advisory es de <strong>CNSA 1.0, octubre de 2016</strong>, así que la preferencia por P-384 tiene una década; llamarlo evidencia nueva de un ataque a 256 bits es, según él, un error de lectura.</li>
+<li>El matiz honesto: <strong>secp256k1 es una curva de 256 bits</strong>, así que si el ataque es genérico contra curvas de 128 bits, está en el club aunque no la nombren. El argumento del consorcio de que &ldquo;Bitcoin no tiene datos cifrados para harvest-now-decrypt-later&rdquo; es parcial: un ataque a ECDLP va <strong>directo contra la clave pública</strong>, y las salidas ya gastadas exponen la pubkey on-chain.</li>
+<li><strong>Neto:</strong> no está nombrada, no está probada, pero es de la misma clase. Ni &ldquo;Bitcoin está roto&rdquo; ni &ldquo;Bitcoin es inmune&rdquo; son defendibles hoy.</li>
+</ul>
+<h2 id="8-addendum-ml-kem-el-ataque-galáctico-no-es-la-amenaza">8. Addendum ML-KEM: el ataque &ldquo;galáctico&rdquo; no es la amenaza</h2>
+<ul>
+<li><strong>CIRG (30/11)</strong> confirma que Anthropic presentó un ataque <strong>cuántico cuasi-polinomial</strong> a retículos modulares, pero contra <strong>ML-KEM/ML-DSA</strong> requiere <strong>vastamente más cómputo</strong> que los ataques previos: del orden de <strong>2^1000 operaciones cuánticas</strong>, y necesita computación cuántica a gran escala. Lo llaman &ldquo;galactic&rdquo; y dicen que <strong>no compromete los estándares NIST</strong>.</li>
+<li>El paper de Anthropic lo dice explícito: <strong>&ldquo;not practical for the parameter sets of ML-KEM and ML-DSA&rdquo;</strong>. No hay mejora en ataques <strong>clásicos</strong> ni contra retículos no estructurados; de hecho, refuerza la confianza en PQC no estructurada.</li>
+<li>Un paper del 1/12 va más lejos: para tamaños relevantes el algoritmo es <strong>termodinámicamente imposible dentro de 10^14 años</strong>; &ldquo;beyond cosmological&rdquo;, no solo galáctico.</li>
+<li>Cloudflare: los computadores cuánticos <strong>romperán ECC y RSA antes que los retículos</strong>.</li>
+<li><strong>Neto:</strong> el paper publicado <strong>no es la amenaza</strong>. La amenaza es el hallazgo privado sobre ECC. Esa distinción es la columna vertebral de todo el caso, porque es lo que separa esta tesis de los que mezclan todo.</li>
+</ul>
+<h2 id="9-qué-haría-con-esto">9. Qué haría con esto</h2>
+<ol>
+<li><strong>Separar el artículo en dos</strong>: (a) el caso cripto 2015-2026, que es fuerte y tiene fuentes primarias; (b) la tesis 1971/universidades/Ghost GDP/Fed, que es interpretación y necesita más evidencia. Juntas se potencian, pero también se contaminan.</li>
+<li><strong>Citar primarias, no resúmenes de IA</strong>: advisory de la NSA, CNSSI 02-15, Koblitz-Menezes, Valsorda, FT, NYT, NIST, CIRG. Los resúmenes de LLM sirven para ordenar, no como fuente.</li>
+<li><strong>Marcar &ldquo;según&rdquo; y &ldquo;especulación&rdquo;</strong>: el artículo ya lo hace a veces, pero en varios tramos pasa de &ldquo;Menezes sospecha&rdquo; a &ldquo;la NSA sabía&rdquo;. Ese salto es exactamente lo que un escéptico va a usar para desacreditarlo.</li>
+<li><strong>La conclusión más fuerte no es &ldquo;nos mintieron desde 2015&rdquo;</strong>. Es: <em>&ldquo;Hay un patrón documentado de la NSA debilitando estándares; hay una anomalía de 2015 sin explicación pública; y en 2026 la NSA, OpenAI y Anthropic saben algo que no dicen. Eso no prueba una ruptura, pero justifica migrar a PQC y exigir transparencia.&rdquo;</em> Eso es defendible.</li>
+<li><strong>Práctica</strong>: para TLS, <strong>X25519MLKEM768</strong>; para autenticación, <strong>ML-DSA o RSA-3072/P-384</strong> como stopgap; OpenSSH 10.6; no esperar al paper. Es lo que Valsorda y la propia NSA están diciendo.</li>
+</ol>
+<h2 id="10-cierre">10. Cierre</h2>
+<ul>
+<li><strong>Lo más turbio y real</strong>: la NSA ya hizo esto antes (Dual_EC, BULLRUN, Crypto AG), y en 2026 pidió a los laboratorios <strong>pausar</strong> investigación cripto. Eso no es teoría.</li>
+<li><strong>Lo más turbio y no probado</strong>: que tengan un ataque práctico a ECC desde 2015 y lo hayan ocultado. La evidencia es circunstancial y bastante buena, pero no concluyente.</li>
+<li><strong>Lo más geohot</strong>: no hay &ldquo;ellos&rdquo;; hay incentivos, cómputo concentrado y un sistema que prefiere gestionar la fragilidad antes que transparentarla. Si encontrás el algoritmo, <strong>publicalo</strong>.</li>
+<li><strong>Lo que sí se puede afirmar hoy sin que te rompan</strong>: &ldquo;La NSA cambió P-256 por P-384 en 2015 con una justificación que no cierra del todo; en 2026 dijo que compañías de IA le revelaron algo que afecta criptografía en uso, no nombró qué, pidió migrar ya, y les pidió a los laboratorios que se callen y coordinen. No hay prueba pública de una ruptura, pero tampoco hay explicación pública completa.&rdquo;</li>
+</ul>
+<h2 id="fuentes-principales">Fuentes principales</h2>
+<ul>
+<li><a href="https://www.nsa.gov/Press-Room/Press-Releases-Statements/Press-Release-View/Article/4662430/nsa-advises-immediate-transition-to-post-quantum-cryptography-to-protect-nation/">NSA — Immediate Actions to Push Toward Post-Quantum (2/12/2026)</a></li>
+<li><a href="https://www.cisa.gov/news-events/news/joint-statement-recent-advances-cryptographic-and-cybersecurity-capabilities">ONCD/NSA/CISA — Joint statement (2/12/2026)</a></li>
+<li><a href="https://words.filippo.io/nsa-advisory/">Filippo Valsorda — NSA advisory</a></li>
+<li><a href="https://eprint.iacr.org/2015/1018">Koblitz &amp; Menezes — A Riddle Wrapped in an Enigma (2015)</a></li>
+<li><a href="https://blog.cryptographyengineering.com/2015/10/22/a-riddle-wrapped-in-curve/">Matthew Green — A riddle wrapped in a curve (2015)</a></li>
+<li><a href="https://an.dywa.ng/ecc.html">an.dywa.ng — ECC</a></li>
+<li><a href="https://scottaaronson.blog/?p=10379">Scott Aaronson — HOLY SHIT (25/11/2026)</a></li>
+<li><a href="https://cirg.org/statements/1/">CIRG — Initial Assessment of Anthropic&rsquo;s Findings (30/11/2026)</a></li>
+<li><a href="https://raw.githubusercontent.com/anthropics/formal-math/main/lattices/papers/01-quasi-polynomial-quantum-algorithms.pdf">Anthropic — Galactic quasi-polynomial quantum algorithms for lattices</a></li>
+<li><a href="https://arxiv.org/abs/2612.02416">Thermodynamic limits of the quasi-polynomial algorithm (1/12/2026)</a></li>
+<li><a href="https://bitcoinmagazine.com/news/bitcoin-security-consortium-valsorda">Bitcoin Magazine — Bitcoin Security Consortium (4/12/2026)</a></li>
+<li><a href="https://www.coindesk.com/tech/2026/12/04/could-someone-steal-your-bitcoin-without-your-keys-the-math-behind-the-nsa-warning">CoinDesk — Could someone steal your bitcoin without your keys? (4/12/2026)</a></li>
+<li><a href="https://beincrypto.com/adam-back-nsa-advisory-bitcoin-quantum/">BeInCrypto — Adam Back says the advisory is not a new Bitcoin threat (3/12/2026)</a></li>
+<li><a href="https://www.heise.de/en/news/NSA-asked-OpenAI-and-Anthropic-to-pause-AI-cryptography-research-11548799.html">heise — NSA asked OpenAI and Anthropic to pause AI cryptography research (4/12/2026)</a></li>
+<li><a href="https://www.reuters.com/5f374b32b07b/business/retail-consumer/us-tech-companies-tell-organizations-migrate-advanced-encryption-as-soon-2026-12-03/">Reuters — Tech companies urge PQC migration (3/12/2026)</a></li>
+<li><a href="https://www.science.org/content/article/does-ai-threaten-cryptography-here-s-what-you-need-know">Science — Does AI threaten cryptography?</a></li>
+<li><a href="https://www.nature.com/articles/d41586-026-03875-6">Nature — AI and the cryptography apocalypse</a></li>
+<li><a href="https://www.propublica.org/article/the-nsas-secret-campaign-to-crack-undermine-internet-encryption">ProPublica — The NSA&rsquo;s secret campaign to crack Internet encryption (2013)</a></li>
+<li><a href="https://www.washingtonpost.com/graphics/2020/world/national-security/cia-crypto-encryption-machines-espionage/">Washington Post — Crypto AG / Operation Rubicon (2020)</a></li>
+<li><a href="https://eprint.iacr.org/2015/767">Bernstein, Lange &amp; Niederhagen — Dual EC: A Standardized Back Door (2015)</a></li>
+</ul>
 
   </div>
   <section class="comments" aria-label="Comentarios">
