@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Falkon EGLFS: por qué el segfault tarda en cerrar en Arch y en Debian es instantáneo · Imlauer</title>
+  <meta name="description" content="imlauerandres [at] gmail.com">
+  <link rel="canonical" href="https://imlauera.github.io/post/falkon-eglfs-segfault-cierre-lento/">
+  <link rel="alternate" type="application/rss+xml" href="https://imlauera.github.io/index.xml" title="Imlauer">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="site-header">
+  <a class="site-title" href="/">Imlauer</a>
+</header>
+
+  <main>
+    
+<article class="post">
+  <h1>Falkon EGLFS: por qué el segfault tarda en cerrar en Arch y en Debian es instantáneo</h1>
+  <p class="meta">
+    <time datetime="2026-12-04">2026-12-04</time>
+    <span class="tags"> · <a href="/tags/falkon/">falkon</a>, <a href="/tags/eglfs/">eglfs</a>, <a href="/tags/archlinux/">archlinux</a>, <a href="/tags/debian/">debian</a>, <a href="/tags/systemd-coredump/">systemd-coredump</a>, <a href="/tags/ulimit/">ulimit</a>, <a href="/tags/qt/">qt</a></span>
+  </p>
+  
+  
+    
+    
+      
+        
+          
+        
+      
+    
+  
+  
+  
+  
+    
+      
+        
+          
+        
+      
+    
+  
+  
+  
+  
+    
+  
+  
+  
+  
+  <div class="audio-player">
+    <p class="audio-label">Escuchar este artículo</p>
+    <audio controls preload="metadata" src="https://archive.org/download/imlauer-blog-audio-post-falkon-eglfs-segfault-cierre-lento-1fcdac7b/post-falkon-eglfs-segfault-cierre-lento-f6256a10b1.mp3"></audio>
+    <p class="audio-meta"><a href="https://archive.org/download/imlauer-blog-audio-post-falkon-eglfs-segfault-cierre-lento-1fcdac7b/post-falkon-eglfs-segfault-cierre-lento-f6256a10b1.mp3">Descargar MP3</a> · <a href="https://archive.org/details/imlauer-blog-audio-post-falkon-eglfs-segfault-cierre-lento-1fcdac7b">Ver en Internet Archive</a></p>
+  </div>
+  
+  
+  
+  <section class="tts-reader" data-tts-reader>
+  <p class="audio-label">Leer en voz alta (navegador)</p>
+  <div class="tts-controls">
+    <button type="button" data-tts-play>Leer</button>
+    <button type="button" data-tts-pause disabled>Pausar</button>
+    <button type="button" data-tts-stop disabled>Detener</button>
+    <label class="tts-rate">Velocidad
+      <input type="range" min="0.75" max="2" step="0.05" value="1" data-tts-rate>
+      <span data-tts-rate-value>1.00x</span>
+    </label>
+    <label class="tts-voice">Voz
+      <select data-tts-voice></select>
+    </label>
+  </div>
+  <p class="audio-meta" data-tts-status>Listo para leer.</p>
+  <p class="audio-meta">Usa la voz del navegador (Web Speech API). Para descargar MP3, usá el reproductor/descarga cuando esté disponible.</p>
+</section>
+
+  <div class="content">
+    <p>Con Falkon corriendo sobre EGLFS (<code>QT_QPA_PLATFORM=eglfs</code>), al abrir un <code>&lt;select&gt;</code> a veces se produce un segmentation fault. El crash no es el problema: el problema es que en Arch el proceso queda colgado un buen rato antes de morir, mientras que en Debian se cierra al instante.</p>
+<p>La causa no es que Falkon &ldquo;tarde en cerrar&rdquo;. Lo que tarda es el <strong>volcado de core</strong> que el kernel genera <em>antes</em> de terminar el proceso.</p>
+<h2 id="qué-está-pasando">Qué está pasando</h2>
+<p>Cuando un proceso muere por <code>SIGSEGV</code>, el kernel mira <code>/proc/sys/kernel/core_pattern</code>. En Arch ese archivo viene apuntando a <code>systemd-coredump</code>:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>$ cat /proc/sys/kernel/core_pattern
+</span></span><span style="display:flex;"><span>|/usr/lib/systemd/systemd-coredump %P %u %g %s %t %c %h %d %F %I
+</span></span></code></pre></div><p>Es decir, el kernel le pasa <strong>toda la memoria del proceso</strong> por un pipe a <code>systemd-coredump</code>, que la lee y la comprime con zstd. En un navegador como Falkon eso son cientos de MB. Por eso se ven cores de decenas de MB:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>$ coredumpctl list
+</span></span><span style="display:flex;"><span>Thu 2026-12-03 19:38:05 -03  <span style="color:#ae81ff">84006</span> <span style="color:#ae81ff">1000</span> <span style="color:#ae81ff">982</span> SIGSEGV present  /usr/bin/falkon 43.5M
+</span></span></code></pre></div><p>En Debian, en cambio, normalmente <code>ulimit -c</code> es <code>0</code> o no hay un handler que escriba el core, así que el proceso muere inmediatamente. Debian no es más rápido cerrando: simplemente <strong>no está volcando la memoria</strong>.</p>
+<p>El crash concreto, por curiosidad, ocurre en el compositor OpenGL de Qt al dibujar el popup del <code>&lt;select&gt;</code>:</p>
+<pre tabindex="0"><code>#0 QOpenGLCompositor::render(...)   (libQt6OpenGL.so.6)
+#1 QOpenGLCompositor::renderAll(...)
+...
+</code></pre><p>Pero eso es un bug de Qt/EGLFS, independiente de la demora al morir.</p>
+<h2 id="solución-desactivar-los-core-dumps">Solución: desactivar los core dumps</h2>
+<p><code>ulimit</code> es un builtin del shell que fija los límites de recursos de los procesos (<code>RLIMIT_*</code> del kernel). <code>ulimit -c</code> controla el tamaño máximo del core dump.</p>
+<p>Para el caso típico (lanzar Falkon desde bash con los alias), alcanza con agregarlo al <code>.bashrc</code>:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span><span style="color:#75715e"># Desactiva core dumps: los segfaults mueren al instante</span>
+</span></span><span style="display:flex;"><span>ulimit -c <span style="color:#ae81ff">0</span>
+</span></span></code></pre></div><p>Con <code>RLIMIT_CORE = 0</code> el kernel aborta el volcado antes de escribir nada, incluso cuando <code>core_pattern</code> es un pipe a <code>systemd-coredump</code>. El proceso muere al toque.</p>
+<p>Se puede verificar con:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>$ ulimit -c
+</span></span><span style="display:flex;"><span><span style="color:#ae81ff">0</span>
+</span></span></code></pre></div><p>Y tras un crash ya no debería aparecer una entrada nueva en <code>coredumpctl list</code>.</p>
+<h2 id="alternativas-a-nivel-sistema">Alternativas a nivel sistema</h2>
+<p>Si además se quieren desactivar todos los cores del sistema (perdiendo la posibilidad de depurar otros programas), se puede cambiar el <code>core_pattern</code> para que descarte el volcado:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>echo <span style="color:#e6db74">&#39;kernel.core_pattern=|/bin/false&#39;</span> | sudo tee /etc/sysctl.d/60-nocore.conf
+</span></span><span style="display:flex;"><span>sudo sysctl --system
+</span></span></code></pre></div><p>O dejar que <code>systemd-coredump</code> reciba el dump pero no lo guarde:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>sudo mkdir -p /etc/systemd/coredump.conf.d
+</span></span><span style="display:flex;"><span>printf <span style="color:#e6db74">&#39;[Coredump]\nStorage=none\n&#39;</span> | sudo tee /etc/systemd/coredump.conf.d/none.conf
+</span></span><span style="display:flex;"><span>sudo systemctl daemon-reload
+</span></span></code></pre></div><p>Para borrar los cores viejos que ya quedaron guardados:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>coredumpctl purge
+</span></span></code></pre></div><h2 id="resumen">Resumen</h2>
+<ul>
+<li>En Arch el segfault se convierte en un core dump comprimido por <code>systemd-coredump</code>; eso es la demora.</li>
+<li>En Debian no se genera core, por eso cierra instantáneo.</li>
+<li><code>ulimit -c 0</code> en <code>.bashrc</code> (o en el script que lanza el kiosco EGLFS) hace que Falkon muera inmediatamente, sin tocar el bug del compositor.</li>
+</ul>
+
+  </div>
+  <section class="comments" aria-label="Comentarios">
+  <h2>Comentarios</h2>
+  <script src="https://giscus.app/client.js"
+    data-repo="imlauera/giscus"
+    data-repo-id="R_kgDOV5a80w"
+    data-category="General"
+    data-category-id="DIC_kwDOV5a8084DL1K7"
+    data-mapping="pathname"
+    data-strict="0"
+    data-reactions-enabled="1"
+    data-emit-metadata="0"
+    data-input-position="bottom"
+    data-theme="preferred_color_scheme"
+    data-lang="es"
+    crossorigin="anonymous"
+    async>
+  </script>
+</section>
+</article>
+
+  </main>
+  <footer class="site-footer">
+  <a href="/acerca/">acerca</a> · <a href="/servicios/">servicios</a> ·
+  <a href="/index.xml">rss</a> · 
+  <a href="https://github.com/imlauera/">github</a>
+</footer>
+
+  
+  <script src="/js/tts-reader.js" defer></script>
+  
+  
+</body>
+</html>

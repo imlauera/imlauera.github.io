@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Instalar Arch Linux en un pendrive (UEFI y BIOS legacy) · Imlauer</title>
+  <meta name="description" content="imlauerandres [at] gmail.com">
+  <link rel="canonical" href="https://imlauera.github.io/post/instalacion-arch-pendrive/">
+  <link rel="alternate" type="application/rss+xml" href="https://imlauera.github.io/index.xml" title="Imlauer">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="site-header">
+  <a class="site-title" href="/">Imlauer</a>
+</header>
+
+  <main>
+    
+<article class="post">
+  <h1>Instalar Arch Linux en un pendrive (UEFI y BIOS legacy)</h1>
+  <p class="meta">
+    <time datetime="2026-12-04">2026-12-04</time>
+    <span class="tags"> · <a href="/tags/archlinux/">archlinux</a>, <a href="/tags/instalacion/">instalacion</a>, <a href="/tags/pendrive/">pendrive</a>, <a href="/tags/uefi/">uefi</a>, <a href="/tags/bios/">bios</a></span>
+  </p>
+  
+  
+    
+    
+      
+        
+          
+        
+      
+    
+  
+  
+  
+  
+    
+      
+        
+          
+        
+      
+    
+  
+  
+  
+  
+    
+  
+  
+  
+  
+  <div class="audio-player">
+    <p class="audio-label">Escuchar este artículo</p>
+    <audio controls preload="metadata" src="https://archive.org/download/imlauer-blog-audio-post-instalacion-arch-pendrive-ff8eddca/post-instalacion-arch-pendrive-dcceab39a8.mp3"></audio>
+    <p class="audio-meta"><a href="https://archive.org/download/imlauer-blog-audio-post-instalacion-arch-pendrive-ff8eddca/post-instalacion-arch-pendrive-dcceab39a8.mp3">Descargar MP3</a> · <a href="https://archive.org/details/imlauer-blog-audio-post-instalacion-arch-pendrive-ff8eddca">Ver en Internet Archive</a></p>
+  </div>
+  
+  
+  
+  <section class="tts-reader" data-tts-reader>
+  <p class="audio-label">Leer en voz alta (navegador)</p>
+  <div class="tts-controls">
+    <button type="button" data-tts-play>Leer</button>
+    <button type="button" data-tts-pause disabled>Pausar</button>
+    <button type="button" data-tts-stop disabled>Detener</button>
+    <label class="tts-rate">Velocidad
+      <input type="range" min="0.75" max="2" step="0.05" value="1" data-tts-rate>
+      <span data-tts-rate-value>1.00x</span>
+    </label>
+    <label class="tts-voice">Voz
+      <select data-tts-voice></select>
+    </label>
+  </div>
+  <p class="audio-meta" data-tts-status>Listo para leer.</p>
+  <p class="audio-meta">Usa la voz del navegador (Web Speech API). Para descargar MP3, usá el reproductor/descarga cuando esté disponible.</p>
+</section>
+
+  <div class="content">
+    <p>Instalar Arch Linux en un pendrive es exactamente lo mismo que instalarlo en un
+disco interno. La única diferencia es que conviene usar <code>--removable</code> en GRUB
+para que arranque en cualquier máquina, y un initramfs genérico para que no
+dependa del hardware donde lo instalaste.</p>
+<p>Esta guía asume una instalación mínima, sin entorno gráfico, con <code>linux-lts</code> y
+arranque tanto por UEFI como por BIOS legacy.</p>
+<h2 id="antes-de-empezar">Antes de empezar</h2>
+<p>Confirmá cuál es el pendrive. <strong>No adivines</strong>: si te equivocás de dispositivo,
+borrás el disco interno.</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>lsblk -f
+</span></span></code></pre></div><p>En los ejemplos uso <code>/dev/sdb</code> para el pendrive. Cambialo por el que corresponda.</p>
+<h2 id="arrancar-el-live">Arrancar el live</h2>
+<p>Entrá a la ISO de Arch por UEFI o por BIOS legacy, según cómo quieras instalar.</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>loadkeys es                 <span style="color:#75715e"># o loadkeys la-latin1</span>
+</span></span><span style="display:flex;"><span>timedatectl set-ntp true
+</span></span></code></pre></div><h3 id="conectarse-a-wifi">Conectarse a wifi</h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>iwctl
+</span></span><span style="display:flex;"><span>device list
+</span></span><span style="display:flex;"><span>station wlan0 scan
+</span></span><span style="display:flex;"><span>station wlan0 get-networks
+</span></span><span style="display:flex;"><span>station wlan0 connect <span style="color:#e6db74">&#34;NOMBRE_DE_LA_RED&#34;</span>
+</span></span><span style="display:flex;"><span>station wlan0 show
+</span></span><span style="display:flex;"><span>exit
+</span></span></code></pre></div><p>Probá la conexión:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>ping -c <span style="color:#ae81ff">3</span> archlinux.org
+</span></span></code></pre></div><h2 id="gpt-o-mbr">GPT o MBR</h2>
+<ul>
+<li><strong>GPT</strong>: estándar moderno, discos de más de 2 TiB, arranque UEFI. También
+puede arrancar por BIOS legacy, pero necesita una partición <code>bios_grub</code> de
+1-2 MiB.</li>
+<li><strong>MBR</strong>: límite de ~2 TiB y 4 particiones primarias. Sirve para BIOS legacy
+en máquinas viejas.</li>
+</ul>
+<p>La combinación recomendada es <strong>GPT + UEFI</strong>. Para máquinas solo-BIOS, <strong>MBR +
+BIOS</strong> es la más simple.</p>
+<h2 id="particionar">Particionar</h2>
+<p>Lo más cómodo es <code>cfdisk</code>:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>sudo cfdisk /dev/sdb
+</span></span></code></pre></div><p>Elegí <code>gpt</code> o <code>dos</code> (MBR) y creá:</p>
+<ul>
+<li>EFI System (solo UEFI)</li>
+<li>Linux swap</li>
+<li>Linux filesystem (root)</li>
+<li>BIOS boot, de 1-2 MiB (solo GPT + BIOS legacy)</li>
+</ul>
+<p>También se puede con <code>fdisk</code>. Para <strong>GPT + UEFI</strong>:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>sudo fdisk /dev/sdb
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>g          <span style="color:#75715e"># nueva tabla GPT</span>
+</span></span><span style="display:flex;"><span>n
+</span></span><span style="display:flex;"><span>p
+</span></span><span style="display:flex;"><span>Enter
+</span></span><span style="display:flex;"><span>+512M
+</span></span><span style="display:flex;"><span>t
+</span></span><span style="display:flex;"><span><span style="color:#ae81ff">1</span>          <span style="color:#75715e"># EFI System</span>
+</span></span><span style="display:flex;"><span>n
+</span></span><span style="display:flex;"><span>p
+</span></span><span style="display:flex;"><span>Enter
+</span></span><span style="display:flex;"><span>+8G
+</span></span><span style="display:flex;"><span>t
+</span></span><span style="display:flex;"><span><span style="color:#ae81ff">2</span>
+</span></span><span style="display:flex;"><span><span style="color:#ae81ff">19</span>         <span style="color:#75715e"># Linux swap</span>
+</span></span><span style="display:flex;"><span>n
+</span></span><span style="display:flex;"><span>p
+</span></span><span style="display:flex;"><span>Enter
+</span></span><span style="display:flex;"><span>Enter      <span style="color:#75715e"># root, resto del disco</span>
+</span></span><span style="display:flex;"><span>w
+</span></span><span style="display:flex;"><span>yes
+</span></span></code></pre></div><h2 id="formatear-y-montar">Formatear y montar</h2>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>sudo mkfs.fat -F32 -n EFI /dev/sdb1
+</span></span><span style="display:flex;"><span>sudo mkswap -L swap /dev/sdb2
+</span></span><span style="display:flex;"><span>sudo mkfs.ext4 -L arch /dev/sdb3
+</span></span></code></pre></div><p>La partición <code>bios_grub</code>, si la usás, <strong>no se formatea</strong>.</p>
+<p>Montá siempre root primero:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>sudo mount /dev/sdb3 /mnt
+</span></span><span style="display:flex;"><span>sudo mkdir -p /mnt/boot
+</span></span><span style="display:flex;"><span>sudo mount /dev/sdb1 /mnt/boot   <span style="color:#75715e"># solo UEFI</span>
+</span></span><span style="display:flex;"><span>sudo swapon /dev/sdb2
+</span></span></code></pre></div><h2 id="instalar-el-sistema-base">Instalar el sistema base</h2>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>sudo pacstrap -K /mnt <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  base base-devel linux-lts linux-firmware <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  man-db man-pages vim sudo <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  networkmanager grub efibootmgr dosfstools mtools <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  intel-ucode
+</span></span></code></pre></div><p>Si tu CPU es AMD, cambiá <code>intel-ucode</code> por <code>amd-ucode</code>. Si querés también el
+kernel normal, agregá <code>linux</code>.</p>
+<p><code>sudo</code> no viene incluido en <code>base</code> ni en <code>base-devel</code>: hay que instalarlo
+explícitamente. <code>efibootmgr</code>, <code>dosfstools</code> y <code>mtools</code> son para UEFI.</p>
+<h2 id="fstab-y-dns">fstab y DNS</h2>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>sudo genfstab -U /mnt &gt; /mnt/etc/fstab
+</span></span></code></pre></div><p>El <code>-U</code> hace que se monte por UUID y no por <code>/dev/sdbX</code>, que puede cambiar de
+orden entre arranques.</p>
+<p>Copiá el DNS del live:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>sudo cp --dereference /etc/resolv.conf /mnt/etc/resolv.conf
+</span></span></code></pre></div><p>Si quedó vacío:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>sudo sh -c <span style="color:#e6db74">&#39;printf &#34;nameserver 8.8.8.8\nnameserver 8.8.4.4\n&#34; &gt; /mnt/etc/resolv.conf&#39;</span>
+</span></span></code></pre></div><p>NetworkManager puede pisar <code>/etc/resolv.conf</code>. Si querés DNS propios, decile que
+no lo administre:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>sudo mkdir -p /mnt/etc/NetworkManager/conf.d
+</span></span><span style="display:flex;"><span>sudo sh -c <span style="color:#e6db74">&#39;printf &#34;[main]\ndns=none\n&#34; &gt; /mnt/etc/NetworkManager/conf.d/dns.conf&#39;</span>
+</span></span></code></pre></div><h2 id="configuración-dentro-del-chroot">Configuración dentro del chroot</h2>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>sudo arch-chroot /mnt
+</span></span></code></pre></div><p>Dentro:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>passwd
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>ln -sf /usr/share/zoneinfo/America/Buenos_Aires /etc/localtime
+</span></span><span style="display:flex;"><span>hwclock --systohc
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>sed -i <span style="color:#e6db74">&#39;s/^#en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/&#39;</span> /etc/locale.gen
+</span></span><span style="display:flex;"><span>sed -i <span style="color:#e6db74">&#39;s/^#es_AR.UTF-8 UTF-8/es_AR.UTF-8 UTF-8/&#39;</span> /etc/locale.gen
+</span></span><span style="display:flex;"><span>locale-gen
+</span></span><span style="display:flex;"><span>echo <span style="color:#e6db74">&#39;LANG=es_AR.UTF-8&#39;</span> &gt; /etc/locale.conf
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>echo <span style="color:#e6db74">&#39;KEYMAP=es&#39;</span> &gt; /etc/vconsole.conf
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>echo <span style="color:#e6db74">&#39;arch&#39;</span> &gt; /etc/hostname
+</span></span><span style="display:flex;"><span>cat &gt; /etc/hosts <span style="color:#e6db74">&lt;&lt;&#39;EOF&#39;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">127.0.0.1   localhost
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">::1         localhost
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">127.0.1.1   arch.localdomain arch
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">EOF</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>systemctl enable NetworkManager
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>useradd -m -g users -G wheel,video,audio -s /bin/bash esotericwarfare
+</span></span><span style="display:flex;"><span>passwd esotericwarfare
+</span></span></code></pre></div><h3 id="sudo">sudo</h3>
+<p>No edites <code>/etc/sudoers</code> a mano: usá <code>visudo</code>. O mejor, un archivo aparte:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>echo <span style="color:#e6db74">&#39;esotericwarfare ALL=(ALL:ALL) ALL&#39;</span> &gt; /etc/sudoers.d/99-esotericwarfare
+</span></span><span style="display:flex;"><span>chmod <span style="color:#ae81ff">440</span> /etc/sudoers.d/99-esotericwarfare
+</span></span></code></pre></div><p>Si querés sudo sin contraseña, agregá <code>NOPASSWD: ALL</code>. Es cómodo, pero inseguro.</p>
+<h3 id="audio">Audio</h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>pacman -S --noconfirm pipewire pipewire-pulse pipewire-jack wireplumber
+</span></span></code></pre></div><p>Los servicios se habilitan como usuario, no como root:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>systemctl --user enable --now pipewire pipewire-pulse wireplumber
+</span></span></code></pre></div><h3 id="yay">yay</h3>
+<p>Se instala como usuario normal, nunca como root:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>git clone https://aur.archlinux.org/yay.git
+</span></span><span style="display:flex;"><span>cd yay
+</span></span><span style="display:flex;"><span>makepkg -si
+</span></span></code></pre></div><h2 id="instalar-grub">Instalar GRUB</h2>
+<h3 id="uefi">UEFI</h3>
+<p>Con el EFI montado en <code>/boot</code>:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>grub-install --target<span style="color:#f92672">=</span>x86_64-efi --efi-directory<span style="color:#f92672">=</span>/boot <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  --bootloader-id<span style="color:#f92672">=</span>GRUB --removable
+</span></span></code></pre></div><p><code>--removable</code> instala <code>/boot/EFI/BOOT/BOOTX64.EFI</code>, ideal para un pendrive que
+va a arrancar en cualquier máquina sin depender de la NVRAM. Para un disco
+interno fijo, podés sacarlo.</p>
+<h3 id="bios-legacy">BIOS legacy</h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>grub-install --target<span style="color:#f92672">=</span>i386-pc /dev/sdb
+</span></span></code></pre></div><p>Sin número de partición. Con GPT necesita la partición <code>bios_grub</code>.</p>
+<h3 id="menú-e-initramfs">Menú e initramfs</h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>grub-mkconfig -o /boot/grub/grub.cfg
+</span></span><span style="display:flex;"><span>mkinitcpio -P
+</span></span></code></pre></div><p>Si tenés otro sistema operativo y querés verlo en el menú, instalá <code>os-prober</code> y
+poné <code>GRUB_DISABLE_OS_PROBER=false</code> en <code>/etc/default/grub</code>.</p>
+<h2 id="terminar">Terminar</h2>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>exit
+</span></span><span style="display:flex;"><span>umount -R /mnt
+</span></span><span style="display:flex;"><span>swapoff /dev/sdb2
+</span></span><span style="display:flex;"><span>reboot
+</span></span></code></pre></div><p>Si <code>umount</code> dice que está ocupado, buscá el proceso con <code>lsof +D /mnt</code> o
+<code>fuser -vm /mnt</code>, matalo y volvé a intentar.</p>
+<h2 id="primer-arranque">Primer arranque</h2>
+<p>Si Secure Boot está activo, desactivalo o firmá GRUB.</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>nmcli device wifi list
+</span></span><span style="display:flex;"><span>nmcli device wifi connect <span style="color:#e6db74">&#34;NOMBRE_DE_LA_RED&#34;</span> password <span style="color:#e6db74">&#34;CLAVE&#34;</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>O
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>nmtui
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>sudo pacman -Syu
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>passwd
+</span></span><span style="display:flex;"><span>sudo passwd root
+</span></span></code></pre></div><h2 id="un-pendrive-que-arranca-en-cualquier-lado">Un pendrive que arranca en cualquier lado</h2>
+<p>Por defecto el initramfs usa <code>autodetect</code> y solo incluye los módulos de la
+máquina donde instalaste. Para un pendrive portable conviene un initramfs
+genérico. En <code>/etc/mkinitcpio.conf</code>:</p>
+<pre tabindex="0"><code class="language-conf" data-lang="conf">MODULES=(usb_storage uas)
+HOOKS=(base systemd microcode modconf kms keyboard sd-vconsole block filesystems fsck)
+</code></pre><p>Fijate que <code>autodetect</code> no está en <code>HOOKS</code>. Después regenerás:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>mkinitcpio -P
+</span></span></code></pre></div><h2 id="un-detalle-sobre-zfs-y-las-licencias">Un detalle sobre ZFS y las licencias</h2>
+<p>ZFS no es código cerrado. Es software libre bajo licencia CDDL, y OpenZFS es el
+fork comunitario que se usa en Linux y FreeBSD. No viene integrado al kernel de
+Linux porque la CDDL y la GPLv2 son incompatibles, no porque sea propietario. En
+FreeBSD sí está integrado de forma nativa.</p>
+<h3 id="por-qué-cddl-y-gplv2-son-incompatibles">¿Por qué CDDL y GPLv2 son incompatibles?</h3>
+<p>No es que una prohíba la otra. Es que no se pueden combinar en un mismo programa
+y distribuirlo legalmente, porque cada licencia exige algo que la otra no
+permite:</p>
+<ul>
+<li><strong>GPLv2</strong> es copyleft fuerte: si combinás código GPLv2 con otro código y lo
+distribuís como un solo programa, todo el conjunto tiene que quedar bajo GPLv2
+y hay que entregar el código fuente completo. Tampoco permite agregar
+restricciones extra.</li>
+<li><strong>CDDL</strong> es copyleft débil y por archivo: solo los archivos CDDL (y sus
+modificaciones) siguen siendo CDDL. Podés linkearlos con código de otra
+licencia, incluso propietario, sin liberar todo el conjunto.</li>
+</ul>
+<p>Si integrás OpenZFS (CDDL) dentro del kernel Linux (GPLv2), el conjunto tendría
+que cumplir las dos licencias a la vez: la GPLv2 pide que todo sea GPLv2, pero
+la CDDL no permite relicenciar sus archivos como GPLv2. No hay forma de cumplir
+ambas, así que la FSF considera que un módulo GPL y uno CDDL no se pueden
+linkear legalmente. Por eso OpenZFS va como módulo externo (DKMS) y no está en
+el kernel mainline. La solución sería una doble licencia CDDL + GPLv2, que
+Oracle no ofreció.</p>
+<p>Esto aplica a <strong>combinar</strong> código en un mismo programa. Tener programas
+separados con licencias distintas en la misma distro no es problema (es &ldquo;mera
+agregación&rdquo;).</p>
+<p>Lo mismo con Android: el kernel es GPLv2 (su código está disponible) y el
+espacio de usuario usa Apache 2.0. Y con MySQL/OpenOffice: Oracle compró Sun,
+la comunidad desconfió, y adoptó los forks MariaDB y LibreOffice. No es que los
+haya borrado de los repositorios.</p>
+
+  </div>
+  <section class="comments" aria-label="Comentarios">
+  <h2>Comentarios</h2>
+  <script src="https://giscus.app/client.js"
+    data-repo="imlauera/giscus"
+    data-repo-id="R_kgDOV5a80w"
+    data-category="General"
+    data-category-id="DIC_kwDOV5a8084DL1K7"
+    data-mapping="pathname"
+    data-strict="0"
+    data-reactions-enabled="1"
+    data-emit-metadata="0"
+    data-input-position="bottom"
+    data-theme="preferred_color_scheme"
+    data-lang="es"
+    crossorigin="anonymous"
+    async>
+  </script>
+</section>
+</article>
+
+  </main>
+  <footer class="site-footer">
+  <a href="/acerca/">acerca</a> · <a href="/servicios/">servicios</a> ·
+  <a href="/index.xml">rss</a> · 
+  <a href="https://github.com/imlauera/">github</a>
+</footer>
+
+  
+  <script src="/js/tts-reader.js" defer></script>
+  
+  
+</body>
+</html>

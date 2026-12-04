@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title> · Imlauer</title>
+  <meta name="description" content="imlauerandres [at] gmail.com">
+  <link rel="canonical" href="https://imlauera.github.io/tutorial-tema-global-tty/">
+  <link rel="alternate" type="application/rss+xml" href="https://imlauera.github.io/index.xml" title="Imlauer">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="site-header">
+  <a class="site-title" href="/">Imlauer</a>
+</header>
+
+  <main>
+    
+<article class="post">
+  <h1></h1>
+  <p class="meta">
+    <time datetime="0001-01-01">0001-01-01</time>
+    
+  </p>
+  
+  
+    
+    
+      
+        
+          
+        
+      
+    
+  
+  
+  
+  
+    
+      
+    
+  
+  
+  
+  
+    
+  
+  
+  
+  
+  <div class="audio-player">
+    <p class="audio-label">Escuchar este artículo</p>
+    <audio controls preload="metadata" src="https://archive.org/download/imlauer-blog-audio-tutorial-tema-global-tty-bf85ef99/tutorial-tema-global-tty-695116f98d.mp3"></audio>
+    <p class="audio-meta"><a href="https://archive.org/download/imlauer-blog-audio-tutorial-tema-global-tty-bf85ef99/tutorial-tema-global-tty-695116f98d.mp3">Descargar MP3</a> · <a href="https://archive.org/details/imlauer-blog-audio-tutorial-tema-global-tty-bf85ef99">Ver en Internet Archive</a></p>
+  </div>
+  
+  
+  
+  <section class="tts-reader" data-tts-reader>
+  <p class="audio-label">Leer en voz alta (navegador)</p>
+  <div class="tts-controls">
+    <button type="button" data-tts-play>Leer</button>
+    <button type="button" data-tts-pause disabled>Pausar</button>
+    <button type="button" data-tts-stop disabled>Detener</button>
+    <label class="tts-rate">Velocidad
+      <input type="range" min="0.75" max="2" step="0.05" value="1" data-tts-rate>
+      <span data-tts-rate-value>1.00x</span>
+    </label>
+    <label class="tts-voice">Voz
+      <select data-tts-voice></select>
+    </label>
+  </div>
+  <p class="audio-meta" data-tts-status>Listo para leer.</p>
+  <p class="audio-meta">Usa la voz del navegador (Web Speech API). Para descargar MP3, usá el reproductor/descarga cuando esté disponible.</p>
+</section>
+
+  <div class="content">
+    <h1 id="tema-de-color-global-en-todas-las-tty-arch-linux">Tema de color global en todas las TTY (Arch Linux)</h1>
+<p>Objetivo: que <strong>todas</strong> las consolas virtuales (<code>tty1</code>..<code>tty6</code>) usen el tema
+<code>light</code>, incluso <strong>antes de iniciar sesión</strong> (en el prompt de <code>login</code>), sin
+tener que poner <code>bash ~/.tty-themes.sh light</code> en cada <code>.bashrc</code>.</p>
+<hr>
+<h2 id="1-por-qué-antes-se-quedaba-en-negro-hasta-loguearse">1. Por qué antes se quedaba en negro hasta loguearse</h2>
+<p>El script <code>~/.tty-themes.sh</code> usa secuencias de escape <code>OSC P</code> (<code>\e]P0ffffff</code>, etc.)
+para cambiar la paleta del terminal. Eso se ejecutaba desde <code>~/.bashrc</code>, que
+<strong>solo se ejecuta cuando ya iniciaste sesión y abrís un shell interactivo</strong>.</p>
+<p>Antes del login corre <code>agetty</code> (el que muestra <code>arch login:</code>), que usa la paleta
+por defecto del kernel (fondo negro). Por eso las TTY que no estaban logueadas
+seguían negras. Además, esa paleta por <code>OSC</code> es <strong>por-VT</strong>: cada consola tiene
+que aplicarla por separado.</p>
+<h2 id="2-la-idea-paleta-global-a-nivel-kernel-con-setvtrgb">2. La idea: paleta global a nivel kernel con <code>setvtrgb</code></h2>
+<p>La herramienta <code>setvtrgb</code> (paquete <code>kbd</code>) escribe la paleta de 16 colores por
+<code>ioctl PIO_CMAP</code>. Esa paleta es <strong>global para todas las VT</strong>, así que con una
+sola aplicación quedan todas iguales, sin importar si hay login o no.</p>
+<p><code>setvtrgb</code> lee un archivo con 16 colores. Formato hexadecimal: una línea por
+color, con <code>#</code> y el RGB en hex:</p>
+<pre tabindex="0"><code>#FFFFFF   &lt;- color 0  (fondo por defecto)
+#CC0000   &lt;- color 1
+#008800   &lt;- color 2
+#795900   &lt;- color 3
+#0000CC   &lt;- color 4
+#AA00AA   &lt;- color 5
+#008888   &lt;- color 6
+#333333   &lt;- color 7  (texto por defecto)
+#777777   &lt;- color 8
+#DD0000   &lt;- color 9
+#008800   &lt;- color 10
+#AA7700   &lt;- color 11
+#0000EE   &lt;- color 12
+#CC00CC   &lt;- color 13
+#0088AA   &lt;- color 14
+#000000   &lt;- color 15
+</code></pre><p>Esa es exactamente la paleta del tema <code>light</code> de <code>~/.tty-themes.sh</code>.</p>
+<h2 id="3-crear-etcvtrgb-con-el-tema-light">3. Crear <code>/etc/vtrgb</code> con el tema light</h2>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>sudo tee /etc/vtrgb &gt;/dev/null <span style="color:#e6db74">&lt;&lt;&#39;EOF&#39;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">#FFFFFF
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">#CC0000
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">#008800
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">#795900
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">#0000CC
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">#AA00AA
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">#008888
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">#333333
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">#777777
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">#DD0000
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">#008800
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">#AA7700
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">#0000EE
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">#CC00CC
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">#0088AA
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">#000000
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">EOF</span>
+</span></span></code></pre></div><h2 id="4-aplicarlo-en-cada-arranque-antes-del-prompt-de-login">4. Aplicarlo en cada arranque, antes del prompt de login</h2>
+<p>Creamos un <em>drop-in</em> de la <strong>plantilla</strong> <code>getty@.service</code>. Al ser de plantilla,
+se aplica automáticamente a todas las instancias (<code>getty@tty1</code>, <code>getty@tty2</code>,
+&hellip;), sin enumerar ninguna.</p>
+<p><code>ExecStartPre</code> se ejecuta <strong>antes</strong> de <code>agetty</code>, o sea antes del prompt de login.</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>sudo mkdir -p /etc/systemd/system/getty@.service.d
+</span></span><span style="display:flex;"><span>sudo tee /etc/systemd/system/getty@.service.d/10-tty-theme.conf &gt;/dev/null <span style="color:#e6db74">&lt;&lt;&#39;EOF&#39;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">[Service]
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">ExecStartPre=/usr/bin/setvtrgb /etc/vtrgb
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">EOF</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>sudo systemctl daemon-reload
+</span></span></code></pre></div><h2 id="5-aplicar-ahora-mismo-sin-reiniciar">5. Aplicar ahora mismo (sin reiniciar)</h2>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>sudo setvtrgb /etc/vtrgb
+</span></span></code></pre></div><p>Verificar que quedó aplicado (lee la paleta global, 16 colores en hex):</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>sudo python3 -c <span style="color:#e6db74">&#34;import os,fcntl;fd=os.open(&#39;/dev/tty0&#39;,os.O_RDWR|os.O_NOCTTY);b=bytearray(48);fcntl.ioctl(fd,0x4B70,b);print(bytes(b).hex())&#34;</span>
+</span></span></code></pre></div><p>Con <code>light</code> debería empezar con <code>ffffff</code> y terminar en <code>000000</code>.</p>
+<h2 id="6-probar-que-una-getty-lo-aplica-antes-del-login">6. Probar que una getty lo aplica antes del login</h2>
+<p>Se puede reiniciar una getty que <strong>no</strong> estés usando (por ejemplo <code>tty2</code>) y ver
+que toma la paleta:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>sudo setvtrgb /tmp/vga-default   <span style="color:#75715e"># opcional: volver a VGA para comparar</span>
+</span></span><span style="display:flex;"><span>sudo systemctl restart getty@tty2.service
+</span></span></code></pre></div><p>No reinicies <code>getty@tty1</code> si estás trabajando ahí: te cierra la sesión.</p>
+<h2 id="7-limpieza-del-bashrc">7. Limpieza del <code>.bashrc</code></h2>
+<p>Se quitaron los bloques que aplicaban el tema por TTY (eran redundantes y el de
+<code>ice</code> pisaba el <code>light</code>):</p>
+<ul>
+<li><code>bash ~/.tty-themes.sh light</code> dentro del bloque de <code>tty1</code>.</li>
+<li>El bloque completo de <code>tty2</code> que aplicaba <code>light</code>.</li>
+<li>El bloque con <code>TTY_THEME_FLAG</code> que aplicaba <code>ice</code> al primer login.</li>
+</ul>
+<p>Se dejaron las aliases manuales:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>alias light<span style="color:#f92672">=</span><span style="color:#e6db74">&#39;~/.tty-themes.sh light&#39;</span>
+</span></span><span style="display:flex;"><span>alias ice<span style="color:#f92672">=</span><span style="color:#e6db74">&#39;~/.tty-themes.sh ice&#39;</span>
+</span></span><span style="display:flex;"><span>alias aurora<span style="color:#f92672">=</span><span style="color:#e6db74">&#39;~/.tty-themes.sh aurora&#39;</span>
+</span></span></code></pre></div><p>Ojo: usar esas aliases cambia la paleta <strong>solo de la VT actual</strong> y de forma
+temporal (por <code>OSC</code>), no la global.</p>
+<h2 id="8-cómo-cambiar-el-tema-global-más-adelante">8. Cómo cambiar el tema global más adelante</h2>
+<ol>
+<li>Editá <code>/etc/vtrgb</code> con los 16 colores nuevos.</li>
+<li>Aplicalo en caliente: <code>sudo setvtrgb /etc/vtrgb</code>.</li>
+<li>En el próximo arranque ya se aplica solo vía el drop-in de getty.</li>
+</ol>
+<h2 id="9-cómo-revertir-todo">9. Cómo revertir todo</h2>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>sudo rm /etc/systemd/system/getty@.service.d/10-tty-theme.conf
+</span></span><span style="display:flex;"><span>sudo rm /etc/vtrgb
+</span></span><span style="display:flex;"><span>sudo systemctl daemon-reload
+</span></span><span style="display:flex;"><span>sudo setvtrgb /tmp/vga-default   <span style="color:#75715e"># o reiniciar</span>
+</span></span></code></pre></div><h2 id="10-notas">10. Notas</h2>
+<ul>
+<li><code>setvtrgb</code> afecta a la consola Linux (VT/fbcon). No cambia el tema dentro de
+X/Wayland ni el de aplicaciones gráficas.</li>
+<li>Los mensajes de arranque <strong>anteriores</strong> a que arranquen las getty pueden verse
+todavía con la paleta por defecto. El prompt de login y todo lo posterior ya
+salen en <code>light</code>. Para los primeros mensajes habría que meter <code>setvtrgb</code> en el
+initramfs (opcional, más avanzado).</li>
+<li>Alternativas que existen pero no se usaron:
+<ul>
+<li><code>/etc/profile.d/*.sh</code>: global, pero corre <strong>después</strong> del login (no arregla
+el prompt de login).</li>
+<li><code>agetty --init-string</code> / <code>-I</code>: manda la secuencia <code>OSC</code> antes del prompt,
+pero es por-VT y hay que overridear el <code>ExecStart</code> de cada getty.</li>
+</ul>
+</li>
+<li>El método elegido (<code>setvtrgb</code> + drop-in de plantilla) es el más simple y el
+único que es realmente global con una sola configuración.</li>
+</ul>
+
+  </div>
+  <section class="comments" aria-label="Comentarios">
+  <h2>Comentarios</h2>
+  <script src="https://giscus.app/client.js"
+    data-repo="imlauera/giscus"
+    data-repo-id="R_kgDOV5a80w"
+    data-category="General"
+    data-category-id="DIC_kwDOV5a8084DL1K7"
+    data-mapping="pathname"
+    data-strict="0"
+    data-reactions-enabled="1"
+    data-emit-metadata="0"
+    data-input-position="bottom"
+    data-theme="preferred_color_scheme"
+    data-lang="es"
+    crossorigin="anonymous"
+    async>
+  </script>
+</section>
+</article>
+
+  </main>
+  <footer class="site-footer">
+  <a href="/acerca/">acerca</a> · <a href="/servicios/">servicios</a> ·
+  <a href="/index.xml">rss</a> · 
+  <a href="https://github.com/imlauera/">github</a>
+</footer>
+
+  
+  <script src="/js/tts-reader.js" defer></script>
+  
+  
+</body>
+</html>
