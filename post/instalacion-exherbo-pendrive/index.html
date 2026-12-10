@@ -1,0 +1,1084 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Instalar Exherbo Linux en un pendrive (UEFI y BIOS legacy) · Imlauer</title>
+  <meta name="description" content="imlauerandres [at] gmail.com">
+  <link rel="canonical" href="https://imlauera.github.io/post/instalacion-exherbo-pendrive/">
+  <link rel="alternate" type="application/rss+xml" href="https://imlauera.github.io/index.xml" title="Imlauer">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="site-header">
+  <a class="site-title" href="/">Imlauer</a>
+</header>
+
+  <main>
+    
+<article class="post">
+  <h1>Instalar Exherbo Linux en un pendrive (UEFI y BIOS legacy)</h1>
+  <p class="meta">
+    <time datetime="2026-12-04">2026-12-04</time>
+    <span class="tags"> · <a href="/tags/exherbo/">exherbo</a>, <a href="/tags/linux/">linux</a>, <a href="/tags/instalacion/">instalacion</a>, <a href="/tags/pendrive/">pendrive</a>, <a href="/tags/uefi/">uefi</a>, <a href="/tags/bios/">bios</a>, <a href="/tags/paludis/">paludis</a></span>
+  </p>
+  
+  
+    
+    
+      
+        
+          
+        
+      
+    
+  
+  
+  
+  
+    
+      
+        
+          
+        
+      
+    
+  
+  
+  
+  
+    
+  
+  
+  
+  
+  <div class="audio-player">
+    <p class="audio-label">Escuchar este artículo</p>
+    <audio controls preload="metadata" src="https://archive.org/download/imlauer-blog-audio-post-instalacion-exherbo-pendrive-91cf1b97/post-instalacion-exherbo-pendrive-dc71ea65df.mp3"></audio>
+    <p class="audio-meta"><a href="https://archive.org/download/imlauer-blog-audio-post-instalacion-exherbo-pendrive-91cf1b97/post-instalacion-exherbo-pendrive-dc71ea65df.mp3">Descargar MP3</a> · <a href="https://archive.org/details/imlauer-blog-audio-post-instalacion-exherbo-pendrive-91cf1b97">Ver en Internet Archive</a></p>
+  </div>
+  
+  
+  
+  <section class="tts-reader" data-tts-reader>
+  <p class="audio-label">Leer en voz alta (navegador)</p>
+  <div class="tts-controls">
+    <button type="button" data-tts-play>Leer</button>
+    <button type="button" data-tts-pause disabled>Pausar</button>
+    <button type="button" data-tts-stop disabled>Detener</button>
+    <label class="tts-rate">Velocidad
+      <input type="range" min="0.75" max="2" step="0.05" value="1" data-tts-rate>
+      <span data-tts-rate-value>1.00x</span>
+    </label>
+    <label class="tts-voice">Voz
+      <select data-tts-voice></select>
+    </label>
+  </div>
+  <p class="audio-meta" data-tts-status>Listo para leer.</p>
+  <p class="audio-meta">Usa la voz del navegador (Web Speech API). Para descargar MP3, usá el reproductor/descarga cuando esté disponible.</p>
+</section>
+
+  <div class="content">
+    <p>Esta guía está pensada para mi hardware real (una Classmate con Celeron N2806,
+Bay Trail) y para un pendrive que arranque tanto por UEFI como por BIOS legacy.
+La idea es dejar el sistema base funcionando, sin entorno gráfico, y con un
+kernel afinado que compile en un tiempo razonable.</p>
+<h2 id="lo-que-cambia-respecto-de-gentoo-y-te-va-a-morder">Lo que cambia respecto de Gentoo (y te va a morder)</h2>
+<p>Tus notas de Gentoo usan paquetes binarios (<code>emerge -G</code>, binhost,
+<code>gentoo-kernel-bin</code>). <strong>Exherbo no tiene binhost oficial: todo se compila.</strong> En
+este Celeron eso significa horas, no minutos. Otras diferencias que conviene
+tener claras antes de empezar:</p>
+<ul>
+<li>No hay <code>emerge</code>, <code>USE</code>, <code>MAKEOPTS</code> ni <code>eselect</code>: se usa <code>cave</code>,
+<code>options.conf</code>, <code>build_options: jobs=N</code> y <code>eclectic</code>.</li>
+<li>No hay <code>arch-chroot</code> ni <code>genfstab</code>: chroot pelado y <code>/etc/fstab</code> a mano.</li>
+<li>No hay kernel binario: configurás y compilás el kernel vos.</li>
+<li>El stage es systemd por defecto (no OpenRC).</li>
+<li>Tu teclado es <code>es</code> (España), no <code>la-latin1</code>, y el sistema va en
+<code>en_US.UTF-8</code> (inglés), como en tus notas.</li>
+<li>El WiFi se maneja con <code>wpa_supplicant</code> + <code>dhcpcd</code> (no NetworkManager), y el
+RTL8723BE suele necesitar <code>ant_sel=1</code>.</li>
+</ul>
+<h2 id="hardware-detectado">Hardware detectado</h2>
+<p>Esto es lo que reporta tu máquina ahora mismo:</p>
+<table>
+	<thead>
+			<tr>
+					<th>Componente</th>
+					<th>Detalle</th>
+					<th>Driver / firmware</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td>CPU</td>
+					<td>Intel Celeron N2806, 2 núcleos, Silvermont (Bay Trail-M), x86_64, sin AVX</td>
+					<td>x86-64 genérico (<code>CONFIG_X86_NATIVE_CPU=n</code>; <code>=y</code> solo si es para esta laptop)</td>
+			</tr>
+			<tr>
+					<td>RAM</td>
+					<td>3.7 GiB</td>
+					<td>—</td>
+			</tr>
+			<tr>
+					<td>GPU</td>
+					<td>Intel HD Graphics (Bay Trail) <code>8086:0f31</code></td>
+					<td><code>i915</code></td>
+			</tr>
+			<tr>
+					<td>Audio</td>
+					<td>Intel HDA <code>8086:0f04</code> + Realtek ALC283</td>
+					<td><code>snd_hda_intel</code>, <code>snd_hda_codec_realtek</code></td>
+			</tr>
+			<tr>
+					<td>WiFi</td>
+					<td>Realtek RTL8723BE <code>10ec:b723</code></td>
+					<td><code>rtl8723be</code> + firmware <code>rtlwifi/rtl8723befw*.bin</code></td>
+			</tr>
+			<tr>
+					<td>Bluetooth</td>
+					<td>Realtek RTL8723B USB <code>0bda:b723</code></td>
+					<td><code>btusb</code> + <code>btrtl</code> + firmware</td>
+			</tr>
+			<tr>
+					<td>Ethernet</td>
+					<td>Realtek RTL810xE <code>10ec:8136</code></td>
+					<td><code>r8169</code></td>
+			</tr>
+			<tr>
+					<td>USB</td>
+					<td>Intel xHCI <code>8086:0f35</code></td>
+					<td><code>xhci_pci</code></td>
+			</tr>
+			<tr>
+					<td>SATA</td>
+					<td>Intel AHCI <code>8086:0f23</code></td>
+					<td><code>ahci</code></td>
+			</tr>
+			<tr>
+					<td>Lector SD</td>
+					<td>Realtek RTS5129</td>
+					<td><code>rtsx_usb</code>, <code>mmc</code></td>
+			</tr>
+			<tr>
+					<td>Cámara</td>
+					<td>Chicony USB 2.0 Camera</td>
+					<td><code>uvcvideo</code></td>
+			</tr>
+			<tr>
+					<td>TV</td>
+					<td>Siano MDTV Receiver</td>
+					<td><code>smsusb</code>, <code>smsdvb</code> (opcional)</td>
+			</tr>
+			<tr>
+					<td>Plataforma</td>
+					<td>ECS Classmate</td>
+					<td><code>classmate_laptop</code> (teclas/backlight; opcional)</td>
+			</tr>
+			<tr>
+					<td>Firmware</td>
+					<td>UEFI presente; BIOS legacy probablemente disponible</td>
+					<td>—</td>
+			</tr>
+	</tbody>
+</table>
+<p>El disco interno es <code>sda</code> (149 GiB, con tu Arch). <strong>Al momento de escribir esto
+no hay ningún pendrive conectado</strong>, así que el pendrive va a aparecer como
+<code>/dev/sdb</code>, <code>/dev/sdc</code>, etc. No lo adivines.</p>
+<h2 id="antes-de-tocar-nada">Antes de tocar nada</h2>
+<ol>
+<li>
+<p>Conectá el pendrive y confirmá cuál es:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>lsblk -o NAME,SIZE,TYPE,FSTYPE,MOUNTPOINT,MODEL,TRAN
+</span></span></code></pre></div><p>En los ejemplos uso <code>/dev/sdX</code> para el pendrive. Reemplazalo por el que
+corresponda. Si te equivocás, borrás tu Arch.</p>
+</li>
+<li>
+<p>Tené a mano una red con internet. El stage trae lo mínimo; <code>cave sync</code> y la
+compilación bajan y compilan bastante.</p>
+</li>
+<li>
+<p>Decidí de dónde vas a instalar:</p>
+<ul>
+<li>Desde tu Arch actual (más cómodo: ya tenés <code>/proc/config.gz</code>, git, curl).</li>
+<li>Desde un live (Arch ISO o SystemRescue). Sirve igual, pero puede que el
+live no tenga <code>IKCONFIG</code>, así que el kernel se configura distinto.</li>
+</ul>
+</li>
+<li>
+<p>Desactivá Secure Boot en la UEFI, o firmá GRUB después. Exherbo no firma
+nada por defecto.</p>
+</li>
+</ol>
+<h2 id="esquema-de-particiones">Esquema de particiones</h2>
+<p>Para un pendrive que arranque en UEFI <strong>y</strong> en BIOS legacy, usá GPT con tres
+particiones:</p>
+<table>
+	<thead>
+			<tr>
+					<th>#</th>
+					<th>Tamaño</th>
+					<th>Tipo</th>
+					<th>Uso</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td>1</td>
+					<td>2 MiB</td>
+					<td>BIOS boot</td>
+					<td>GRUB i386-pc (solo BIOS legacy)</td>
+			</tr>
+			<tr>
+					<td>2</td>
+					<td>512 MiB</td>
+					<td>EFI System (FAT32)</td>
+					<td><code>/boot</code>, kernel, initramfs, GRUB UEFI</td>
+			</tr>
+			<tr>
+					<td>3</td>
+					<td>resto</td>
+					<td>Linux filesystem (ext4)</td>
+					<td><code>/</code></td>
+			</tr>
+	</tbody>
+</table>
+<p>No hacemos partición swap. En un pendrive el swap desgasta la flash, es lento y
+con 3.7 GiB de RAM no lo necesitás para uso normal. Si querés swap, usá <code>zram</code>
+o un swapfile; para hibernar necesitarías swap ≥ RAM y no es recomendable en
+USB.</p>
+<h3 id="particionar">Particionar</h3>
+<p>Si el pendrive ya tuvo algo, borrá las firmas viejas antes de empezar:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>sudo wipefs -a /dev/sdX
+</span></span></code></pre></div><div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>sudo cfdisk /dev/sdX
+</span></span></code></pre></div><p>O con <code>fdisk</code>:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>sudo fdisk /dev/sdX
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>g          <span style="color:#75715e"># nueva tabla GPT</span>
+</span></span><span style="display:flex;"><span>n
+</span></span><span style="display:flex;"><span><span style="color:#ae81ff">1</span>
+</span></span><span style="display:flex;"><span>Enter
+</span></span><span style="display:flex;"><span>+2M
+</span></span><span style="display:flex;"><span>t
+</span></span><span style="display:flex;"><span><span style="color:#ae81ff">4</span>          <span style="color:#75715e"># BIOS boot</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>n
+</span></span><span style="display:flex;"><span><span style="color:#ae81ff">2</span>
+</span></span><span style="display:flex;"><span>Enter
+</span></span><span style="display:flex;"><span>+512M
+</span></span><span style="display:flex;"><span>t
+</span></span><span style="display:flex;"><span><span style="color:#ae81ff">1</span>          <span style="color:#75715e"># EFI System</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>n
+</span></span><span style="display:flex;"><span><span style="color:#ae81ff">3</span>
+</span></span><span style="display:flex;"><span>Enter
+</span></span><span style="display:flex;"><span>Enter      <span style="color:#75715e"># resto del disco</span>
+</span></span><span style="display:flex;"><span>t
+</span></span><span style="display:flex;"><span><span style="color:#ae81ff">20</span>         <span style="color:#75715e"># Linux filesystem</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>w
+</span></span></code></pre></div><p>La partición 1 (<code>bios_grub</code>) <strong>no se formatea</strong>.</p>
+<h3 id="formatear-y-montar">Formatear y montar</h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span><span style="color:#75715e"># BIOS boot: no se toca</span>
+</span></span><span style="display:flex;"><span>sudo mkfs.fat -F32 -n EFI /dev/sdX2
+</span></span><span style="display:flex;"><span>sudo mkfs.ext4 -L Exherbo -m <span style="color:#ae81ff">1</span> /dev/sdX3
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>sudo mkdir -p /mnt/exherbo
+</span></span><span style="display:flex;"><span>sudo mount /dev/sdX3 /mnt/exherbo
+</span></span><span style="display:flex;"><span>sudo mkdir -p /mnt/exherbo/boot
+</span></span><span style="display:flex;"><span>sudo mount /dev/sdX2 /mnt/exherbo/boot
+</span></span></code></pre></div><p><code>-m 1</code> deja solo 1% de bloques reservados para root; en un pendrive grande
+recuperás varios GiB. Si vas a guardar muchísimos archivos chicos, podés sumar
+<code>-T small</code> a <code>mkfs.ext4</code> (más inodos, menos espacio por inodo).</p>
+<h2 id="descargar-y-verificar-el-stage">Descargar y verificar el stage</h2>
+<p>El stage es el sistema base ya compilado. Descargalo desde
+<a href="https://stages.exherbo.org/">stages.exherbo.org</a>.</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>cd /mnt/exherbo
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>curl -O https://stages.exherbo.org/x86_64-pc-linux-gnu/exherbo-x86_64-pc-linux-gnu-gcc-current.tar.xz
+</span></span><span style="display:flex;"><span>curl -O https://stages.exherbo.org/x86_64-pc-linux-gnu/exherbo-x86_64-pc-linux-gnu-gcc-current.tar.xz.sha256sum
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>sha256sum -c exherbo-x86_64-pc-linux-gnu-gcc-current.tar.xz.sha256sum
+</span></span><span style="display:flex;"><span>tar xJpf exherbo-x86_64-pc-linux-gnu-gcc-current.tar.xz
+</span></span></code></pre></div><p>Ojo: en la guía oficial hay una línea con el nombre sin <code>-gcc-</code>; el archivo real
+lleva <code>-gcc-</code>. Si <code>sha256sum</code> falla, fijate que estés bajando el <code>.sha256sum</code>
+que corresponde a ese mismo nombre.</p>
+<h2 id="fstab-con-uuid">fstab con UUID</h2>
+<p>Los UUID no cambian de orden entre arranques, a diferencia de <code>/dev/sdX</code>.</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>ROOT_UUID<span style="color:#f92672">=</span><span style="color:#66d9ef">$(</span>blkid -s UUID -o value /dev/sdX3<span style="color:#66d9ef">)</span>
+</span></span><span style="display:flex;"><span>EFI_UUID<span style="color:#f92672">=</span><span style="color:#66d9ef">$(</span>blkid -s UUID -o value /dev/sdX2<span style="color:#66d9ef">)</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>sudo tee /mnt/exherbo/etc/fstab &gt;/dev/null <span style="color:#e6db74">&lt;&lt;EOF
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74"># &lt;fs&gt;                                  &lt;mount&gt;  &lt;type&gt;  &lt;opts&gt;            &lt;dump/pass&gt;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">UUID=$ROOT_UUID  /       ext4    defaults,noatime  0 1
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">UUID=$EFI_UUID   /boot   vfat    defaults,noatime  0 0
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">EOF</span>
+</span></span></code></pre></div><p><code>noatime</code> evita escribir la fecha de acceso en cada lectura. En una flash eso
+se nota y alarga la vida del pendrive. Dejamos el <code>pass</code> de <code>/boot</code> en <code>0</code>
+porque FAT no necesita <code>fsck</code> en cada arranque; si querés que lo revise,
+instalá <code>sys-fs/dosfstools</code> y poné <code>0 2</code>.</p>
+<p>Si querés reducir todavía más las escrituras, podés agregar <code>commit=60</code> a la
+raíz (junta escrituras cada 60 s). El costo es que si se corta la luz perdés
+hasta 60 s de datos. En un pendrive tiene sentido.</p>
+<h2 id="chroot">Chroot</h2>
+<p>Montá lo necesario. <strong><code>arch-chroot</code> no es confiable acá</strong>: usá el <code>chroot</code>
+pelado con <code>env -i</code>, como dice la guía oficial.</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>sudo mount -o rbind /dev  /mnt/exherbo/dev
+</span></span><span style="display:flex;"><span>sudo mount -o rbind /sys  /mnt/exherbo/sys
+</span></span><span style="display:flex;"><span>sudo mount -t proc none   /mnt/exherbo/proc
+</span></span><span style="display:flex;"><span>sudo cp /etc/resolv.conf  /mnt/exherbo/etc/resolv.conf
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>sudo env -i TERM<span style="color:#f92672">=</span>$TERM SHELL<span style="color:#f92672">=</span>/bin/bash HOME<span style="color:#f92672">=</span>/root <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  PATH<span style="color:#f92672">=</span>/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  <span style="color:#66d9ef">$(</span>which chroot<span style="color:#66d9ef">)</span> /mnt/exherbo /bin/bash
+</span></span></code></pre></div><p>Adentro:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>source /etc/profile
+</span></span><span style="display:flex;"><span>export PS1<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;(exherbo) </span>$PS1<span style="color:#e6db74">&#34;</span>
+</span></span></code></pre></div><p>Antes de compilar nada, mapeá el hostname. La guía oficial lo pide porque los
+tests de algunos paquetes fallan si no resuelve:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>echo exherbo &gt; /etc/hostname
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>cat &gt; /etc/hosts <span style="color:#e6db74">&lt;&lt;&#39;EOF&#39;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">127.0.0.1   exherbo.localdomain exherbo localhost
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">::1         localhost
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">EOF</span>
+</span></span></code></pre></div><p>Si <code>cave</code> falla por el sandbox (Sydbox) dentro del chroot, probá:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>export PALUDIS_DO_NOTHING_SANDBOXY<span style="color:#f92672">=</span><span style="color:#ae81ff">1</span>
+</span></span></code></pre></div><h2 id="configurar-paludis">Configurar Paludis</h2>
+<p>Revisá la configuración base y el repositorio <code>arbor</code>:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>ls /etc/paludis/repositories/
+</span></span><span style="display:flex;"><span>cat /etc/paludis/repositories/arbor.conf
+</span></span></code></pre></div><p>Debería ser algo así:</p>
+<pre tabindex="0"><code class="language-conf" data-lang="conf">format = e
+location = /var/db/paludis/repositories/arbor
+sync = https://gitlab.exherbo.org/exherbo/arbor.git
+</code></pre><p>Activá cachés (la guía oficial lo recomienda):</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>cat &gt; /etc/paludis/repository_defaults.conf <span style="color:#e6db74">&lt;&lt;&#39;EOF&#39;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">names_cache = ${root}/var/cache/paludis/names
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">write_cache = ${root}/var/cache/paludis/metadata
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">EOF</span>
+</span></span></code></pre></div><p>Opciones de compilación para 2 núcleos. En Exherbo no se usa <code>MAKEOPTS</code> como en
+Gentoo: se usa la opción de build <code>jobs</code>. Además, en un equipo lento conviene
+saltear los tests &ldquo;recomendados&rdquo; (no son obligatorios y suman mucho tiempo):</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>cat &gt;&gt; /etc/paludis/options.conf <span style="color:#e6db74">&lt;&lt;&#39;EOF&#39;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">*/* build_options: jobs=2 -recommended_tests
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">EOF</span>
+</span></span></code></pre></div><p>Si querés ahorrar tiempo y espacio en el pendrive, podés desactivar documentación
+globalmente (<code>*/* -doc</code>), pero algunos paquetes la necesitan. Empezá sin tocarla.</p>
+<h3 id="sin-binarios-tiempo-de-compilación">Sin binarios: tiempo de compilación</h3>
+<p>No hay equivalente a <code>emerge -G</code>, <code>--getbinpkg</code> ni <code>gentoo-kernel-bin</code>. Todo se
+compila desde fuente, incluido systemd y el kernel. En este Celeron N2806 de 2
+núcleos, calculá <strong>varias horas</strong> para la base y el kernel; no es que algo esté
+colgado. Si el pendrive es para esta laptop y querés exprimir Silvermont:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>cat &gt;&gt; /etc/paludis/bashrc <span style="color:#e6db74">&lt;&lt;&#39;EOF&#39;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">CFLAGS=&#34;-O2 -pipe -march=silvermont&#34;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">CXXFLAGS=&#34;${CFLAGS}&#34;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">EOF</span>
+</span></span></code></pre></div><p>Si el pendrive va a arrancar en otras máquinas, dejá el default genérico
+(<code>-march=x86-64</code>) o no toques <code>bashrc</code>: <code>-march=silvermont</code> puede no correr en
+CPUs más viejas. Tampoco uses <code>-march=native</code> si después movés el pendrive.</p>
+<h3 id="repositorios-extra">Repositorios extra</h3>
+<p><code>arbor</code> alcanza para el sistema base, pero para el firmware del WiFi necesitás
+<code>hardware</code>. La forma limpia es dejar que <code>cave</code> cree la configuración:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>cave resolve repository/hardware -1x
+</span></span><span style="display:flex;"><span>cave resolve repository/x11 -1x        <span style="color:#75715e"># solo si después vas a instalar Xorg/Wayland</span>
+</span></span></code></pre></div><p>Si el repositorio no aparece como <code>repository/&lt;nombre&gt;</code>, creá el <code>.conf</code> a mano:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>cat &gt; /etc/paludis/repositories/hardware.conf <span style="color:#e6db74">&lt;&lt;&#39;EOF&#39;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">format = e
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">location = /var/db/paludis/repositories/hardware
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">sync = https://gitlab.exherbo.org/exherbo/hardware.git
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">EOF</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>cave sync x-hardware    <span style="color:#75715e"># la primera vez, con prefijo x-</span>
+</span></span></code></pre></div><p>El prefijo <code>x-</code> es porque Paludis todavía no leyó el <code>repo_name</code> del repositorio
+nuevo. Después alcanza con <code>cave sync</code>.</p>
+<p>Ahora sí:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>cave sync
+</span></span></code></pre></div><p>Si <code>cave sync</code> se queja porque falta <code>git</code>:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>cave resolve -x dev-scm/git
+</span></span></code></pre></div><h2 id="systemd-camino-principal">systemd (camino principal)</h2>
+<p>Exherbo usa systemd por defecto en los perfiles glibc. Igual, dejalo explícito:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>echo <span style="color:#e6db74">&#39;*/* systemd&#39;</span> &gt;&gt; /etc/paludis/options.conf
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>cave resolve --execute --preserve-world --skip-phase test sys-apps/systemd
+</span></span><span style="display:flex;"><span>cave resolve world -cx
+</span></span><span style="display:flex;"><span>eclectic init list
+</span></span><span style="display:flex;"><span>eclectic init set systemd
+</span></span></code></pre></div><p><code>--preserve-world</code> evita que <code>cave</code> borre paquetes del stage que no están en
+<code>world</code>; <code>--skip-phase test</code> ahorra tiempo. <code>cave resolve world -cx</code> reinstala
+los paquetes del stage para que tomen el cambio de opciones. Es normal que
+tarde.</p>
+<p>Para que systemd arranque bien, el kernel necesita, como mínimo:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-text" data-lang="text"><span style="display:flex;"><span>CONFIG_DEVTMPFS=y
+</span></span><span style="display:flex;"><span>CONFIG_CGROUPS=y
+</span></span><span style="display:flex;"><span>CONFIG_INOTIFY_USER=y
+</span></span><span style="display:flex;"><span>CONFIG_SIGNALFD=y
+</span></span><span style="display:flex;"><span>CONFIG_TIMERFD=y
+</span></span><span style="display:flex;"><span>CONFIG_EPOLL=y
+</span></span><span style="display:flex;"><span>CONFIG_FHANDLE=y
+</span></span><span style="display:flex;"><span>CONFIG_NET=y
+</span></span><span style="display:flex;"><span>CONFIG_SYSFS=y
+</span></span><span style="display:flex;"><span>CONFIG_PROC_FS=y
+</span></span><span style="display:flex;"><span>CONFIG_UEVENT_HELPER=n            # equivale al viejo UEVENT_HELPER_PATH=&#34;&#34;
+</span></span><span style="display:flex;"><span>CONFIG_FW_LOADER_USER_HELPER=n
+</span></span><span style="display:flex;"><span>CONFIG_DMIID=y
+</span></span><span style="display:flex;"><span>CONFIG_BLK_DEV_BSG=y
+</span></span><span style="display:flex;"><span>CONFIG_IPV6=y
+</span></span><span style="display:flex;"><span>CONFIG_AUTOFS_FS=y
+</span></span><span style="display:flex;"><span>CONFIG_TMPFS_POSIX_ACL=y
+</span></span><span style="display:flex;"><span>CONFIG_TMPFS_XATTR=y
+</span></span><span style="display:flex;"><span>CONFIG_SECCOMP=y
+</span></span><span style="display:flex;"><span>CONFIG_EFI=y
+</span></span><span style="display:flex;"><span>CONFIG_EFI_PARTITION=y
+</span></span></code></pre></div><h3 id="si-no-querés-systemd">Si no querés systemd</h3>
+<p>Exherbo se puede usar sin systemd, pero no es el camino mejor soportado. La
+receta oficial es:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>cat &gt;&gt; /etc/paludis/options.conf <span style="color:#e6db74">&lt;&lt;&#39;EOF&#39;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">*/* providers: -systemd eudev rsyslog
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">*/* -systemd consolekit
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">EOF</span>
+</span></span></code></pre></div><p>Después elegís un init/servicios y verificás que exista en tus repos:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>cave search openrc
+</span></span><span style="display:flex;"><span>cave search runit
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># sysvinit sí está en arbor:</span>
+</span></span><span style="display:flex;"><span>cave resolve -x sys-apps/sysvinit
+</span></span><span style="display:flex;"><span>cave resolve world -cx
+</span></span></code></pre></div><p>Vas a necesitar <code>sys-apps/eudev</code> como reemplazo de udev y, si querés algo tipo
+<code>logind</code>, buscá ConsoleKit2 en tus repos (puede no estar en <code>arbor</code>). Leé
+<a href="https://www.exherbo.org/docs/without-systemd.html">exherbo.org/docs/without-systemd.html</a>
+antes de meterte. Para un primer Exherbo, systemd es el camino con menos
+sorpresas.</p>
+<h2 id="kernel">Kernel</h2>
+<p>Este es el paso que más tiempo lleva y el que más importa. La idea es:</p>
+<ul>
+<li>Partir de una configuración conocida (la de Arch, que ya arranca en esta
+máquina) y reducirla con <code>localmodconfig</code>.</li>
+<li>Afinar el CPU y el hardware (en kernels modernos no existe
+<code>CONFIG_MSILVERMONT</code>: se usa x86-64 genérico o <code>CONFIG_X86_NATIVE_CPU</code>).</li>
+<li>Dejar <strong>el camino de arranque del USB compilado adentro del kernel</strong> (no como
+módulo), así el pendrive arranca sin initramfs.</li>
+<li>Compilar el resto (WiFi, audio, GPU) como módulos.</li>
+</ul>
+<h3 id="1-dependencias-de-compilación">1. Dependencias de compilación</h3>
+<p>El stage trae casi todo, pero por las dudas:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>cave resolve -x sys-apps/bc sys-devel/flex sys-devel/bison <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  dev-lang/perl dev-util/elfutils
+</span></span></code></pre></div><h3 id="2-bajar-el-kernel">2. Bajar el kernel</h3>
+<p>Usá la última stable de <a href="https://kernel.org">kernel.org</a>. Acá uso <code>6.18.4</code> como
+ejemplo; cambiá el número por el que bajes.</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>cd /usr/src
+</span></span><span style="display:flex;"><span>curl -O https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-6.18.4.tar.xz
+</span></span><span style="display:flex;"><span>tar xJf linux-6.18.4.tar.xz
+</span></span><span style="display:flex;"><span>cd linux-6.18.4
+</span></span></code></pre></div><h3 id="3-configuración-base">3. Configuración base</h3>
+<p>Antes de entrar al chroot cargá todos los módulos del hardware, así
+<code>localmodconfig</code> los ve. Si ya estás dentro del chroot, <code>modprobe</code> igual afecta
+al kernel del live/Arch que estás corriendo, que es lo que <code>localmodconfig</code> lee:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>modprobe -a i915 snd_hda_intel snd_hda_codec_realtek snd_hda_codec_hdmi <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  rtl8723be rtl8723_common rtlwifi rtl_pci btusb btrtl bluetooth <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  r8169 xhci_pci xhci_hcd ehci_pci ehci_hcd usb_storage uas ahci <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  uvcvideo rtsx_usb rtsx_usb_sdmmc smsusb smsdvb <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  intel_soc_dts_thermal int340x_thermal_zone 2&gt;/dev/null <span style="color:#f92672">||</span> true
+</span></span></code></pre></div><p>Ahora la config. Si estás en tu Arch actual, <code>/proc/config.gz</code> es la config de
+tu kernel (ya sabemos que existe en esta máquina):</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>zcat /proc/config.gz &gt; /usr/src/linux-6.18.4/.config
+</span></span><span style="display:flex;"><span>cd /usr/src/linux-6.18.4
+</span></span><span style="display:flex;"><span>make olddefconfig
+</span></span><span style="display:flex;"><span>make localmodconfig
+</span></span></code></pre></div><p>Si estás en un live sin <code>/proc/config.gz</code>, bajá la config de Arch:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>cd /usr/src/linux-6.18.4
+</span></span><span style="display:flex;"><span>curl -L -o .config <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  https://gitlab.archlinux.org/archlinux/packaging/packages/linux/-/raw/main/config
+</span></span><span style="display:flex;"><span>make olddefconfig
+</span></span><span style="display:flex;"><span>make localmodconfig
+</span></span></code></pre></div><p><code>localmodconfig</code> te va a hacer preguntas; aceptá los defaults (Enter). Deja
+habilitado solo lo que está cargado y apaga el resto. Eso es lo que evita las
+10 horas de compilación.</p>
+<blockquote>
+<p>Si tu kernel actual es más nuevo que el que vas a compilar, la config puede
+traer símbolos que no existen en la versión vieja. <code>make olddefconfig</code> los
+descarta sin romper nada.</p>
+</blockquote>
+<blockquote>
+<p><strong>Diferencia importante:</strong> <code>localmodconfig</code> apaga módulos no usados.
+<code>localyesconfig</code> además convierte todo a built-in (sin módulos). Para este
+caso no uses <code>localyesconfig</code>: queremos WiFi/audio/GPU como módulos y solo el
+camino de arranque del USB built-in.</p>
+</blockquote>
+<h3 id="4-afinar-la-config">4. Afinar la config</h3>
+<p>Aplicá estos ajustes con <code>scripts/config</code>. <code>--enable</code> = built-in (<code>=y</code>),
+<code>--module</code> = módulo (<code>=m</code>), <code>--disable</code> = <code>=n</code>.</p>
+<p><strong>CPU y tamaño:</strong></p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span><span style="color:#75715e"># A partir de Linux 6.16 (aprox.) x86-64 ya no usa el menú de familias</span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># (MCORE2/MATOM/MSILVERMONT ya no existen). Quedan dos caminos:</span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e">#   - X86_NATIVE_CPU=n  -&gt; x86-64 genérico, portable a cualquier x86-64.</span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e">#   - X86_NATIVE_CPU=y  -&gt; -march=native, afinado a esta laptop (puede no</span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e">#                          arrancar en CPUs viejas sin SSE4.2).</span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># Para un pendrive, dejalo en genérico. Si es solo para esta máquina,</span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># cambiá a --enable.</span>
+</span></span><span style="display:flex;"><span>scripts/config --disable X86_NATIVE_CPU
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>scripts/config --set-val NR_CPUS <span style="color:#ae81ff">8</span>     <span style="color:#75715e"># 2 alcanza para esta laptop; 8 es más portable</span>
+</span></span><span style="display:flex;"><span>scripts/config --disable NUMA
+</span></span><span style="display:flex;"><span>scripts/config --disable NUMA_BALANCING
+</span></span><span style="display:flex;"><span>scripts/config --disable MAXSMP
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># Debug afuera: es lo que más tiempo y espacio ahorra</span>
+</span></span><span style="display:flex;"><span>scripts/config --disable DEBUG_KERNEL
+</span></span><span style="display:flex;"><span>scripts/config --disable DEBUG_INFO
+</span></span><span style="display:flex;"><span>scripts/config --disable DEBUG_INFO_BTF
+</span></span><span style="display:flex;"><span>scripts/config --disable DEBUG_INFO_DWARF5
+</span></span><span style="display:flex;"><span>scripts/config --disable GDB_SCRIPTS
+</span></span><span style="display:flex;"><span>scripts/config --disable KASAN
+</span></span><span style="display:flex;"><span>scripts/config --disable UBSAN
+</span></span><span style="display:flex;"><span>scripts/config --disable KCOV
+</span></span><span style="display:flex;"><span>scripts/config --disable PROVE_LOCKING
+</span></span><span style="display:flex;"><span>scripts/config --disable LOCK_STAT
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># Módulos sin firma ni compresión (menos vueltas con kmod/dracut)</span>
+</span></span><span style="display:flex;"><span>scripts/config --enable  MODULES
+</span></span><span style="display:flex;"><span>scripts/config --disable MODULE_SIG
+</span></span><span style="display:flex;"><span>scripts/config --disable MODULE_SIG_ALL
+</span></span><span style="display:flex;"><span>scripts/config --disable MODULE_COMPRESS
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># Identidad y debug del kernel</span>
+</span></span><span style="display:flex;"><span>scripts/config --set-str LOCALVERSION <span style="color:#e6db74">&#34;-exherbo&#34;</span>
+</span></span><span style="display:flex;"><span>scripts/config --disable LOCALVERSION_AUTO
+</span></span><span style="display:flex;"><span>scripts/config --set-str DEFAULT_HOSTNAME <span style="color:#e6db74">&#34;exherbo&#34;</span>
+</span></span><span style="display:flex;"><span>scripts/config --enable  IKCONFIG
+</span></span><span style="display:flex;"><span>scripts/config --enable  IKCONFIG_PROC
+</span></span></code></pre></div><p><strong>Camino de arranque del USB (built-in, sin initramfs):</strong></p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>scripts/config --enable USB
+</span></span><span style="display:flex;"><span>scripts/config --enable USB_SUPPORT
+</span></span><span style="display:flex;"><span>scripts/config --enable USB_XHCI_HCD
+</span></span><span style="display:flex;"><span>scripts/config --enable USB_XHCI_PCI
+</span></span><span style="display:flex;"><span>scripts/config --enable USB_EHCI_HCD
+</span></span><span style="display:flex;"><span>scripts/config --enable USB_EHCI_PCI
+</span></span><span style="display:flex;"><span>scripts/config --enable USB_OHCI_HCD
+</span></span><span style="display:flex;"><span>scripts/config --enable USB_OHCI_HCD_PCI
+</span></span><span style="display:flex;"><span>scripts/config --enable USB_UHCI_HCD
+</span></span><span style="display:flex;"><span>scripts/config --enable USB_STORAGE
+</span></span><span style="display:flex;"><span>scripts/config --enable USB_UAS
+</span></span><span style="display:flex;"><span>scripts/config --enable SCSI
+</span></span><span style="display:flex;"><span>scripts/config --enable BLK_DEV_SD
+</span></span><span style="display:flex;"><span>scripts/config --enable EXT4_FS
+</span></span><span style="display:flex;"><span>scripts/config --enable VFAT_FS
+</span></span><span style="display:flex;"><span>scripts/config --enable FAT_FS
+</span></span><span style="display:flex;"><span>scripts/config --enable NLS_CODEPAGE_437
+</span></span><span style="display:flex;"><span>scripts/config --enable NLS_ISO8859_1
+</span></span><span style="display:flex;"><span>scripts/config --enable EFI_PARTITION
+</span></span><span style="display:flex;"><span>scripts/config --enable MSDOS_PARTITION
+</span></span><span style="display:flex;"><span>scripts/config --enable PARTITION_ADVANCED
+</span></span><span style="display:flex;"><span>scripts/config --enable SATA_AHCI
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># Consola visible en UEFI/BIOS: sin esto podés quedar a ciegas hasta que</span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># cargue i915, y en un pendrive de rescate eso es incómodo.</span>
+</span></span><span style="display:flex;"><span>scripts/config --enable VT
+</span></span><span style="display:flex;"><span>scripts/config --enable VT_CONSOLE
+</span></span><span style="display:flex;"><span>scripts/config --enable FB
+</span></span><span style="display:flex;"><span>scripts/config --enable FRAMEBUFFER_CONSOLE
+</span></span><span style="display:flex;"><span>scripts/config --enable FONT_8x16
+</span></span><span style="display:flex;"><span>scripts/config --enable FB_EFI
+</span></span><span style="display:flex;"><span>scripts/config --enable SYSFB
+</span></span><span style="display:flex;"><span>scripts/config --enable SYSFB_SIMPLEFB
+</span></span><span style="display:flex;"><span>scripts/config --enable DRM_SIMPLEDRM
+</span></span><span style="display:flex;"><span>scripts/config --enable DRM_FBDEV_EMULATION
+</span></span></code></pre></div><p><strong>Hardware de esta laptop (como módulos):</strong></p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span><span style="color:#75715e"># GPU Intel Bay Trail</span>
+</span></span><span style="display:flex;"><span>scripts/config --enable DRM
+</span></span><span style="display:flex;"><span>scripts/config --module DRM_I915
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># Audio HDA + ALC283</span>
+</span></span><span style="display:flex;"><span>scripts/config --enable SND
+</span></span><span style="display:flex;"><span>scripts/config --module SND_HDA_INTEL
+</span></span><span style="display:flex;"><span>scripts/config --module SND_HDA_CODEC_REALTEK
+</span></span><span style="display:flex;"><span>scripts/config --module SND_HDA_CODEC_HDMI
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># WiFi + Bluetooth Realtek</span>
+</span></span><span style="display:flex;"><span>scripts/config --module CFG80211
+</span></span><span style="display:flex;"><span>scripts/config --module MAC80211
+</span></span><span style="display:flex;"><span>scripts/config --module RFKILL
+</span></span><span style="display:flex;"><span>scripts/config --module RTLWIFI
+</span></span><span style="display:flex;"><span>scripts/config --module RTLWIFI_PCI
+</span></span><span style="display:flex;"><span>scripts/config --module RTL8723_COMMON
+</span></span><span style="display:flex;"><span>scripts/config --module RTL8723BE
+</span></span><span style="display:flex;"><span>scripts/config --module BT
+</span></span><span style="display:flex;"><span>scripts/config --module BT_HCIBTUSB
+</span></span><span style="display:flex;"><span>scripts/config --enable BT_HCIBTUSB_RTL   <span style="color:#75715e"># soporte Realtek (btrtl), lo usa btusb</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># Ethernet</span>
+</span></span><span style="display:flex;"><span>scripts/config --module R8169
+</span></span><span style="display:flex;"><span>scripts/config --module REALTEK_PHY
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># Lector SD / cámara / TV</span>
+</span></span><span style="display:flex;"><span>scripts/config --module MMC
+</span></span><span style="display:flex;"><span>scripts/config --module MMC_BLOCK
+</span></span><span style="display:flex;"><span>scripts/config --module MMC_SDHCI
+</span></span><span style="display:flex;"><span>scripts/config --module MMC_SDHCI_PCI
+</span></span><span style="display:flex;"><span>scripts/config --module MISC_RTSX_USB
+</span></span><span style="display:flex;"><span>scripts/config --module MMC_REALTEK_USB
+</span></span><span style="display:flex;"><span>scripts/config --module USB_VIDEO_CLASS
+</span></span><span style="display:flex;"><span>scripts/config --enable MEDIA_USB_SUPPORT
+</span></span><span style="display:flex;"><span>scripts/config --module SMS_USB_DRV
+</span></span><span style="display:flex;"><span>scripts/config --module DVB_CORE
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># Plataforma Bay Trail / térmicas</span>
+</span></span><span style="display:flex;"><span>scripts/config --enable X86_INTEL_LPSS
+</span></span><span style="display:flex;"><span>scripts/config --enable PINCTRL_BAYTRAIL
+</span></span><span style="display:flex;"><span>scripts/config --enable I2C_DESIGNWARE_PLATFORM
+</span></span><span style="display:flex;"><span>scripts/config --enable I2C_DESIGNWARE_BAYTRAIL
+</span></span><span style="display:flex;"><span>scripts/config --module I2C_I801
+</span></span><span style="display:flex;"><span>scripts/config --module SPI_INTEL
+</span></span><span style="display:flex;"><span>scripts/config --module INTEL_SOC_DTS_THERMAL
+</span></span><span style="display:flex;"><span>scripts/config --module INT340X_THERMAL
+</span></span><span style="display:flex;"><span>scripts/config --enable BACKLIGHT_CLASS_DEVICE
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># Entrada</span>
+</span></span><span style="display:flex;"><span>scripts/config --enable INPUT_EVDEV
+</span></span><span style="display:flex;"><span>scripts/config --enable USB_HID
+</span></span><span style="display:flex;"><span>scripts/config --enable USB_HIDDEV
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># Opcional: swap comprimido en RAM (zram)</span>
+</span></span><span style="display:flex;"><span>scripts/config --module ZRAM
+</span></span></code></pre></div><p><strong>Requisitos de systemd:</strong></p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>scripts/config --enable DEVTMPFS
+</span></span><span style="display:flex;"><span>scripts/config --enable CGROUPS
+</span></span><span style="display:flex;"><span>scripts/config --enable INOTIFY_USER
+</span></span><span style="display:flex;"><span>scripts/config --enable SIGNALFD
+</span></span><span style="display:flex;"><span>scripts/config --enable TIMERFD
+</span></span><span style="display:flex;"><span>scripts/config --enable EPOLL
+</span></span><span style="display:flex;"><span>scripts/config --enable FHANDLE
+</span></span><span style="display:flex;"><span>scripts/config --enable NET
+</span></span><span style="display:flex;"><span>scripts/config --enable SYSFS
+</span></span><span style="display:flex;"><span>scripts/config --enable PROC_FS
+</span></span><span style="display:flex;"><span>scripts/config --disable UEVENT_HELPER
+</span></span><span style="display:flex;"><span>scripts/config --set-str UEVENT_HELPER_PATH <span style="color:#e6db74">&#34;&#34;</span>
+</span></span><span style="display:flex;"><span>scripts/config --disable FW_LOADER_USER_HELPER
+</span></span><span style="display:flex;"><span>scripts/config --enable DMIID
+</span></span><span style="display:flex;"><span>scripts/config --enable BLK_DEV_BSG
+</span></span><span style="display:flex;"><span>scripts/config --enable IPV6
+</span></span><span style="display:flex;"><span>scripts/config --enable AUTOFS_FS
+</span></span><span style="display:flex;"><span>scripts/config --enable TMPFS_POSIX_ACL
+</span></span><span style="display:flex;"><span>scripts/config --enable TMPFS_XATTR
+</span></span><span style="display:flex;"><span>scripts/config --enable SECCOMP
+</span></span><span style="display:flex;"><span>scripts/config --enable EFI
+</span></span><span style="display:flex;"><span>scripts/config --enable EFI_STUB
+</span></span><span style="display:flex;"><span>scripts/config --enable EFI_PARTITION
+</span></span></code></pre></div><p>Resolvé dependencias y verificá que lo crítico quedó bien:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>make olddefconfig
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>grep -E <span style="color:#e6db74">&#39;^(CONFIG_X86_NATIVE_CPU|# CONFIG_X86_NATIVE_CPU|CONFIG_USB_XHCI_HCD|CONFIG_USB_STORAGE|CONFIG_USB_UAS|CONFIG_SCSI|CONFIG_BLK_DEV_SD|CONFIG_EXT4_FS|CONFIG_VFAT_FS|CONFIG_EFI_PARTITION|CONFIG_SND_HDA_INTEL|CONFIG_RTL8723BE|CONFIG_R8169|CONFIG_DRM_I915|CONFIG_DEVTMPFS|CONFIG_CGROUPS|CONFIG_VT|CONFIG_FRAMEBUFFER_CONSOLE|CONFIG_FB_EFI)=&#39;</span> .config
+</span></span></code></pre></div><p>Si algo crítico no aparece como <code>=y</code> o <code>=m</code>, entrá a <code>make menuconfig</code> y
+corregilo a mano. <code>menuconfig</code> es la fuente de verdad; <code>scripts/config</code> es solo
+para no hacer clic.</p>
+<h3 id="5-compilar-e-instalar">5. Compilar e instalar</h3>
+<p>Con 2 núcleos y 3.7 GiB de RAM, <code>-j2</code> es lo sensato. Si ves que se queda sin
+memoria, bajá a <code>-j1</code>.</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>make -j2
+</span></span><span style="display:flex;"><span>make modules_install
+</span></span><span style="display:flex;"><span>make install
+</span></span></code></pre></div><p><code>make install</code> copia el kernel, <code>System.map</code> y <code>.config</code> a <code>/boot</code> (que es tu
+ESP). Verificá el nombre exacto:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>ls -lh /boot
+</span></span></code></pre></div><p>Deberías ver algo como <code>/boot/vmlinuz-6.18.4-exherbo</code>.</p>
+<h3 id="6-initramfs-cuándo-hace-falta-y-cuándo-no">6. Initramfs: cuándo hace falta y cuándo no</h3>
+<p>Como dejamos USB, SCSI, sd_mod y ext4 <strong>built-in</strong>, el kernel puede montar la
+raíz del pendrive solo. No necesitás initramfs para arrancar. Eso es lo más
+simple y lo que menos se rompe.</p>
+<p>No obstante, un initramfs te sirve si querés:</p>
+<ul>
+<li>LUKS o LVM.</li>
+<li>Microcódigo Intel temprano (recomendado por seguridad).</li>
+<li>Firmware y módulos disponibles antes de montar la raíz.</li>
+</ul>
+<p>Si querés initramfs, instalá dracut y linux-firmware <strong>antes</strong> de generarlo:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>cave resolve -x sys-boot/dracut
+</span></span><span style="display:flex;"><span>cave resolve -x firmware/linux-firmware
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># microcódigo temprano (opcional pero recomendado)</span>
+</span></span><span style="display:flex;"><span>cave resolve -x firmware/intel-microcode
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># si dice que no existe, agregá el repo hardware:</span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># cave resolve repository/hardware -1x</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>KVER<span style="color:#f92672">=</span><span style="color:#66d9ef">$(</span>make -s kernelrelease<span style="color:#66d9ef">)</span>
+</span></span><span style="display:flex;"><span>dracut --force --no-hostonly --kver <span style="color:#e6db74">&#34;</span>$KVER<span style="color:#e6db74">&#34;</span> <span style="color:#e6db74">&#34;/boot/initramfs-</span>$KVER<span style="color:#e6db74">.img&#34;</span>
+</span></span></code></pre></div><p><code>--no-hostonly</code> genera un initramfs genérico (más grande, más portable), ideal
+para un pendrive. Si querés uno chico para esta máquina, cambiá a
+<code>--hostonly</code>, pero entonces no lo lleves a otra PC.</p>
+<p>Si no generás initramfs, no agregues la línea <code>initrd</code> en GRUB.</p>
+<h3 id="7-firmware-del-wifi">7. Firmware del WiFi</h3>
+<p>El módulo <code>rtl8723be</code> necesita firmware. Sin <code>linux-firmware</code>, el WiFi no va a
+levantar y en <code>dmesg</code> vas a ver <code>Direct firmware load ... failed</code>.</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>cave resolve -x firmware/linux-firmware
+</span></span><span style="display:flex;"><span>ls /lib/firmware/rtlwifi/rtl8723be*
+</span></span></code></pre></div><p>Si usás initramfs, regeneralo después de instalar el firmware.</p>
+<h2 id="grub-para-usb-uefi--bios">GRUB para USB (UEFI + BIOS)</h2>
+<p><strong>Gotcha de Exherbo:</strong> el exheres de <code>sys-boot/grub</code> compila <strong>una sola
+plataforma</strong> según la opción <code>efi</code>. Sin <code>efi</code> genera <code>i386-pc</code> (BIOS); con <code>efi</code>
+genera <code>x86_64-efi</code>. No hay una opción &ldquo;ambas&rdquo;. Para un pendrive dual se hace en
+dos pasadas: primero BIOS, después UEFI.</p>
+<h3 id="1-bios-legacy-primera-pasada">1. BIOS legacy (primera pasada)</h3>
+<p>Sin la opción <code>efi</code> (es el default):</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>cave resolve -x sys-boot/grub
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>grub-install --target<span style="color:#f92672">=</span>i386-pc <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  --boot-directory<span style="color:#f92672">=</span>/boot <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  --recheck /dev/sdX
+</span></span></code></pre></div><p>Sin número de partición. Usa la partición <code>bios_grub</code>, por eso la creamos. Este
+paso deja los módulos en <code>/boot/grub/i386-pc/</code>.</p>
+<h3 id="2-uefi-segunda-pasada">2. UEFI (segunda pasada)</h3>
+<p>Agregá la opción <code>efi</code> y reconstruí. Ojo: si ya tenés una línea de
+<code>sys-boot/grub</code> en <code>options.conf</code>, cambiala; no dejes <code>-efi</code> y <code>efi</code> juntas.</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>echo <span style="color:#e6db74">&#39;sys-boot/grub efi&#39;</span> &gt;&gt; /etc/paludis/options.conf
+</span></span><span style="display:flex;"><span>cave resolve -x sys-boot/grub
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>grub-install --target<span style="color:#f92672">=</span>x86_64-efi <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  --efi-directory<span style="color:#f92672">=</span>/boot <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  --bootloader-id<span style="color:#f92672">=</span>Exherbo <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  --removable --no-nvram
+</span></span></code></pre></div><ul>
+<li><code>--removable</code> crea <code>/boot/EFI/BOOT/BOOTX64.EFI</code>, que es lo que cualquier
+firmware UEFI busca por defecto. Es clave para un pendrive.</li>
+<li><code>--no-nvram</code> evita escribir una entrada en la NVRAM de esta máquina. El
+pendrive va a arrancar en cualquier otra sin dejar basura.</li>
+<li>Este paso agrega <code>/boot/grub/x86_64-efi/</code> sin borrar <code>/boot/grub/i386-pc/</code>,
+porque <code>/boot</code> no pertenece al paquete. Los dos conjuntos de módulos conviven
+en la ESP.</li>
+</ul>
+<p>El paquete queda instalado como EFI-only. Si más adelante querés reinstalar el
+GRUB de BIOS, volvé a poner <code>sys-boot/grub -efi</code>, reconstruí y repetí el
+<code>grub-install --target=i386-pc</code>.</p>
+<blockquote>
+<p><strong>UEFI de 32 bits:</strong> esta máquina es 64-bit
+(<code>cat /sys/firmware/efi/fw_platform_size</code> da <code>64</code>), pero si el pendrive va a
+arrancar en una máquina con UEFI de 32 bits, <code>x86_64-efi</code> no sirve: necesitás
+<code>i386-efi</code> (otra pasada de GRUB) o usar BIOS legacy.</p>
+</blockquote>
+<blockquote>
+<p><strong>Alternativa más simple:</strong> usá <code>systemd-boot</code> para UEFI (ya viene con
+systemd) y dejá GRUB solo para BIOS. <code>bootctl --esp-path=/boot install</code> +
+<code>/boot/loader/entries/exherbo.conf</code> evitan el ida y vuelta de opciones. Para
+un primer Exherbo, GRUB dual es más familiero; systemd-boot es más limpio.</p>
+</blockquote>
+<blockquote>
+<p>Si alguna BIOS vieja se niega a leer GRUB con <code>/boot</code> en FAT32, la variante
+más compatible es una partición <code>/boot</code> ext4 aparte y montar la ESP en
+<code>/boot/efi</code>. En ese caso el kernel va en ext4 y las rutas de GRUB cambian.
+Para esta máquina y la mayoría de las PCs, el esquema ESP-en-<code>/boot</code> funciona.</p>
+</blockquote>
+<h3 id="grubcfg">grub.cfg</h3>
+<p>Para un pendrive conviene un <code>grub.cfg</code> explícito, con UUID, y no depender de
+<code>os-prober</code>. El kernel está en la ESP (montada en <code>/boot</code>), así que GRUB lee
+desde la ESP y la raíz del sistema es otra partición.</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>ROOT_UUID<span style="color:#f92672">=</span><span style="color:#66d9ef">$(</span>blkid -s UUID -o value /dev/sdX3<span style="color:#66d9ef">)</span>
+</span></span><span style="display:flex;"><span>EFI_UUID<span style="color:#f92672">=</span><span style="color:#66d9ef">$(</span>blkid -s UUID -o value /dev/sdX2<span style="color:#66d9ef">)</span>
+</span></span><span style="display:flex;"><span>KVER<span style="color:#f92672">=</span><span style="color:#66d9ef">$(</span>ls /boot/vmlinuz-* | sed <span style="color:#e6db74">&#39;s|.*/vmlinuz-||&#39;</span> | sort -V | tail -1<span style="color:#66d9ef">)</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>mkdir -p /boot/grub
+</span></span><span style="display:flex;"><span>cat &gt; /boot/grub/grub.cfg <span style="color:#e6db74">&lt;&lt;EOF
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">set timeout=5
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">set default=0
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">menuentry &#39;Exherbo Linux (USB)&#39; {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    insmod part_gpt
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    insmod fat
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    insmod ext2
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    search --no-floppy --fs-uuid --set=root $EFI_UUID
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    linux /vmlinuz-$KVER root=UUID=$ROOT_UUID rw rootwait quiet
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    # Si generaste initramfs, descomentá:
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    # initrd /initramfs-$KVER.img
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">}
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">EOF</span>
+</span></span></code></pre></div><p>Fijate que el <code>linux</code> usa <code>/vmlinuz-$KVER</code> (sin <code>/boot</code>) porque <code>root</code> es la
+ESP. Si en cambio montás la ESP en <code>/boot/efi</code> y <code>/boot</code> en la raíz, la ruta
+cambia a <code>/boot/vmlinuz-$KVER</code> y <code>search</code> debe apuntar al UUID de la raíz.
+No mezcles los dos esquemas.</p>
+<p>Alternativa: <code>grub-mkconfig -o /boot/grub/grub.cfg</code>. Funciona porque <code>make install</code> deja <code>vmlinuz-&lt;version&gt;</code>, pero puede enganchar sistemas de otros discos.
+Para un pendrive, el archivo a mano es más predecible.</p>
+<p>Si no ves mensajes de arranque, sacá <code>quiet</code> y agregá <code>loglevel=7</code> a la línea
+<code>linux</code> para diagnosticar.</p>
+<h2 id="configuración-final-dentro-del-chroot">Configuración final dentro del chroot</h2>
+<p>Antes de salir, dejá el sistema usable.</p>
+<h3 id="locale-zona-horaria-y-teclado">Locale, zona horaria y teclado</h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>echo <span style="color:#e6db74">&#39;LANG=&#34;en_US.UTF-8&#34;&#39;</span> &gt; /etc/env.d/99locale
+</span></span><span style="display:flex;"><span>eclectic env update
+</span></span><span style="display:flex;"><span>source /etc/profile
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>ln -sf /usr/share/zoneinfo/America/Argentina/Buenos_Aires /etc/localtime
+</span></span><span style="display:flex;"><span>hwclock --systohc --utc
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>cat &gt; /etc/vconsole.conf <span style="color:#e6db74">&lt;&lt;&#39;EOF&#39;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">KEYMAP=es
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">EOF</span>
+</span></span></code></pre></div><p><code>eclectic env update</code> regenera <code>/etc/profile.env</code> a partir de <code>/etc/env.d</code>; sin
+eso, <code>LANG</code> no queda activo hasta el próximo arranque. <code>en_US.UTF-8</code> viene
+incluido en el stage y es el idioma que usás en tus notas. Si además querés
+tener español rioplatense disponible para programas puntuales:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>localedef -i es_AR -f UTF-8 es_AR.UTF-8
+</span></span></code></pre></div><p>Eso no cambia el idioma del sistema: sirve para lanzar algo puntual con
+<code>LANG=es_AR.UTF-8 programa</code>.</p>
+<p><code>KEYMAP=es</code> es el teclado español de España, que es el que usás. Si algún día
+querés el latinoamericano, poné <code>la-latin1</code>.</p>
+<h3 id="contraseña-de-root">Contraseña de root</h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>passwd
+</span></span></code></pre></div><h3 id="usuario">Usuario</h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>useradd -m -G adm,disk,wheel,cdrom,audio,video,usb,users <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  -s /bin/bash esotericwarfare
+</span></span><span style="display:flex;"><span>passwd esotericwarfare
+</span></span></code></pre></div><p>La guía oficial incluye el grupo <code>usb</code>. Si tu stage no lo tiene, <code>useradd</code> va a
+fallar con &ldquo;group &lsquo;usb&rsquo; does not exist&rdquo;: sacá <code>usb</code> de la lista y volvé a
+intentar.</p>
+<h3 id="sudo">sudo</h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>cave resolve -x app-admin/sudo
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>cat &gt; /etc/sudoers.d/99-wheel <span style="color:#e6db74">&lt;&lt;&#39;EOF&#39;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">%wheel ALL=(ALL:ALL) ALL
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">EOF</span>
+</span></span><span style="display:flex;"><span>chmod <span style="color:#ae81ff">440</span> /etc/sudoers.d/99-wheel
+</span></span><span style="display:flex;"><span>visudo -c
+</span></span></code></pre></div><p>Si querés sudo sin contraseña (cómodo pero inseguro):</p>
+<pre tabindex="0"><code class="language-conf" data-lang="conf">%wheel ALL=(ALL:ALL) NOPASSWD: ALL
+</code></pre><h3 id="red">Red</h3>
+<p>Usamos <code>wpa_supplicant</code> + <code>dhcpcd</code>, que es lo que ya usás en Gentoo y evita el
+peso de NetworkManager:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>cave resolve -x net-wireless/wpa_supplicant
+</span></span><span style="display:flex;"><span>cave resolve -x net-misc/dhcpcd
+</span></span><span style="display:flex;"><span>cave resolve -x net-wireless/iw
+</span></span><span style="display:flex;"><span>cave resolve -x net-wireless/wireless-regdb
+</span></span><span style="display:flex;"><span>cave resolve -x sys-apps/iproute2
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># opcional: iwlist para escanear redes</span>
+</span></span><span style="display:flex;"><span>cave resolve -x net-wireless/wireless_tools
+</span></span></code></pre></div><p>Armá la configuración de WiFi. Reemplazá <code>wlp1s0</code> por tu interfaz si <code>ip link</code>
+muestra otro nombre:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>cat &gt; /etc/wpa_supplicant/wpa_supplicant-wlp1s0.conf <span style="color:#e6db74">&lt;&lt;&#39;EOF&#39;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">ctrl_interface=DIR=/run/wpa_supplicant GROUP=wheel
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">country=AR
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">EOF</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>wpa_passphrase <span style="color:#e6db74">&#34;TU_RED&#34;</span> <span style="color:#e6db74">&#34;TU_CLAVE&#34;</span> &gt;&gt; /etc/wpa_supplicant/wpa_supplicant-wlp1s0.conf
+</span></span></code></pre></div><p>Habilitá los servicios:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>systemctl enable wpa_supplicant@wlp1s0.service
+</span></span><span style="display:flex;"><span>systemctl enable dhcpcd@wlp1s0.service
+</span></span></code></pre></div><p>Para Ethernet, habilitá <code>dhcpcd@&lt;interfaz&gt;.service</code> (mirá <code>ip link</code>) o
+<code>dhcpcd.service</code> para que tome todas las interfaces.</p>
+<p>El <code>country=AR</code> le dice al kernel el dominio regulatorio (equivalente a
+<code>iw reg set AR</code>). Si el AP es viejo y usa WPA-TKIP, puede que necesites la
+opción <code>tkip</code> en <code>wpa_supplicant</code>; verificá con
+<code>cave show net-wireless/wpa_supplicant</code> y, si existe, agregala a
+<code>/etc/paludis/options.conf</code> y reconstruí.</p>
+<h3 id="rtl8723be-antena-y-señal">RTL8723BE: antena y señal</h3>
+<p>Este chip a veces elige la antena equivocada y da señal pésima. Si notás eso:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>cat &gt; /etc/modprobe.d/rtl8723be.conf <span style="color:#e6db74">&lt;&lt;&#39;EOF&#39;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">options rtl8723be ant_sel=1
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">EOF</span>
+</span></span></code></pre></div><p>Probá <code>ant_sel=2</code> si con <code>1</code> empeora. Para aplicarlo sin reiniciar:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>modprobe -r rtl8723be <span style="color:#f92672">&amp;&amp;</span> modprobe rtl8723be
+</span></span></code></pre></div><p>NetworkManager no está en <code>arbor</code>; si algún día lo querés, tendrás que buscarlo
+en un repositorio de comunidad. Para el sistema base no hace falta.</p>
+<h3 id="servicios-útiles">Servicios útiles</h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>systemctl set-default multi-user.target   <span style="color:#75715e"># arrancar en consola, sin GUI</span>
+</span></span></code></pre></div><p>El servicio SSH no viene instalado; si lo querés:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>cave resolve -x net-misc/openssh
+</span></span><span style="display:flex;"><span>systemctl enable sshd
+</span></span></code></pre></div><h2 id="salir-y-primer-arranque">Salir y primer arranque</h2>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>exit
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>sudo umount -R /mnt/exherbo
+</span></span><span style="display:flex;"><span>sync
+</span></span></code></pre></div><p>Apagá, sacá el pendrive (o reiniciá y elegilo desde el menú de arranque de la
+UEFI/BIOS).</p>
+<p>Si <code>umount</code> dice que está ocupado:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>sudo lsof +D /mnt/exherbo
+</span></span><span style="display:flex;"><span>sudo fuser -vm /mnt/exherbo
+</span></span></code></pre></div><p>Matá el proceso y volvé a intentar.</p>
+<h3 id="primer-login">Primer login</h3>
+<p>Entrá como <code>root</code> por la consola. Después:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>ip link
+</span></span><span style="display:flex;"><span>ip a
+</span></span><span style="display:flex;"><span>ping -c <span style="color:#ae81ff">3</span> exherbo.org
+</span></span></code></pre></div><p>Si el WiFi no levantó solo:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>systemctl status wpa_supplicant@wlp1s0 dhcpcd@wlp1s0
+</span></span><span style="display:flex;"><span>wpa_cli -i wlp1s0 status
+</span></span><span style="display:flex;"><span>wpa_cli -i wlp1s0 reconfigure
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># para ver redes:</span>
+</span></span><span style="display:flex;"><span>iw dev wlp1s0 scan | grep SSID
+</span></span></code></pre></div><p>Revisá que el hardware haya levantado:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>lspci -k
+</span></span><span style="display:flex;"><span>dmesg | grep -iE <span style="color:#e6db74">&#34;firmware|rtl8723|i915|snd_hda&#34;</span>
+</span></span></code></pre></div><p>Si el WiFi no aparece, casi siempre es firmware faltante: verificá
+<code>/lib/firmware/rtlwifi/</code> y que <code>linux-firmware</code> esté instalado. Si aparece pero
+con señal mala, probá el <code>ant_sel</code> de la sección de red.</p>
+<h2 id="post-instalación">Post-instalación</h2>
+<p>Limpieza del stage:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>rm -f /exherbo-x86_64-pc-linux-gnu-gcc-current.tar.xz*
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>cave show stages
+</span></span><span style="display:flex;"><span>cave purge
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># o, si querés conservar todo:</span>
+</span></span><span style="display:flex;"><span>cave update-world -s stages
+</span></span></code></pre></div><p>Actualizar el mundo:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>cave sync
+</span></span><span style="display:flex;"><span>eclectic news list
+</span></span><span style="display:flex;"><span>eclectic news read &lt;id&gt;    <span style="color:#75715e"># si hay noticias nuevas</span>
+</span></span><span style="display:flex;"><span>cave resolve world -cx
+</span></span></code></pre></div><p>Mantenimiento del pendrive:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span><span style="color:#75715e"># TRIM periódico en vez de discard en cada borrado</span>
+</span></span><span style="display:flex;"><span>systemctl enable fstrim.timer
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># Ver el estado SMART/desgaste si el pendrive lo soporta</span>
+</span></span><span style="display:flex;"><span>cave resolve -x sys-apps/smartmontools
+</span></span><span style="display:flex;"><span>sudo smartctl -a /dev/sdX
+</span></span></code></pre></div><p>Si querés swap sin castigar la flash, usá <code>zram</code>. En los repos oficiales no hay
+un paquete <code>systemd-zram-generator</code>; buscá <code>cave search zram</code> y, si no aparece,
+creá el dispositivo a mano (dejamos <code>CONFIG_ZRAM=m</code> en el kernel):</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>modprobe zram
+</span></span><span style="display:flex;"><span>echo 1G &gt; /sys/block/zram0/disksize
+</span></span><span style="display:flex;"><span>mkswap /dev/zram0
+</span></span><span style="display:flex;"><span>swapon /dev/zram0
+</span></span></code></pre></div><p>Eso no persiste al reiniciar; para hacerlo automático necesitás un servicio
+propio o un paquete de comunidad. Para un primer arranque, sin swap alcanza.</p>
+<h2 id="sonido-gráficos-y-escritorio-opcional">Sonido, gráficos y escritorio (opcional)</h2>
+<p>No es necesario para que el sistema arranque, pero te va a servir.</p>
+<h3 id="audio-con-alsa">Audio con ALSA</h3>
+<p>PipeWire no está en los repos oficiales. Para sonido básico alcanza ALSA, que
+usa los módulos del kernel que ya compilaste:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>cave resolve -x sys-sound/alsa-utils
+</span></span><span style="display:flex;"><span>cave resolve -x sys-sound/alsa-plugins   <span style="color:#75715e"># opcional</span>
+</span></span></code></pre></div><p>Probá con <code>speaker-test -c 2 -t wav</code> y <code>alsamixer</code>. Si necesitás PipeWire o
+PulseAudio, buscá el paquete en repos de comunidad (<code>cave search pipewire</code>).</p>
+<h3 id="xorg--wayland">Xorg / Wayland</h3>
+<p>Necesitás el repositorio <code>x11</code>:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>cave resolve repository/x11 -1x
+</span></span><span style="display:flex;"><span>cave sync
+</span></span></code></pre></div><p>Para esta GPU Bay Trail, el driver moderno es el <code>modesetting</code> de Xorg (o
+Wayland directamente). <code>xf86-video-intel</code> es legacy y suele dar más problemas
+que beneficios en esta generación.</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>cave resolve -x x11-server/xorg-server
+</span></span><span style="display:flex;"><span>cave resolve -x x11-dri/mesa
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># xf86-video-intel solo si el modesetting no te sirve:</span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># cave resolve -x x11-drivers/xf86-video-intel</span>
+</span></span></code></pre></div><p>Sway/Wayland no están en los repos oficiales; si querés un compositor Wayland,
+buscá el paquete en un repo de comunidad (<code>cave search sway</code>). Para el sistema
+base no hace falta.</p>
+<h2 id="notas-para-que-el-pendrive-sea-realmente-portable">Notas para que el pendrive sea realmente portable</h2>
+<ol>
+<li><strong>GRUB con <code>--removable --no-nvram</code></strong>: arranca sin depender de la NVRAM.</li>
+<li><strong>UUID en fstab y en GRUB</strong>: el pendrive puede aparecer como <code>sdb</code>, <code>sdc</code>,
+etc. según la máquina.</li>
+<li><strong>Camino de arranque built-in</strong>: USB + SCSI + ext4 adentro del kernel evitan
+depender de un initramfs.</li>
+<li><strong>Initramfs genérico si lo usás</strong>: <code>dracut --no-hostonly</code>.</li>
+<li><strong>Sin swap en la flash</strong>: usá zram o un swapfile si hace falta.</li>
+<li><strong><code>noatime</code></strong>: menos escrituras.</li>
+<li><strong>CPU</strong>: con el kernel genérico x86-64 arranca en cualquier máquina. Si
+activás <code>CONFIG_X86_NATIVE_CPU=y</code> queda más afinado a esta laptop, pero puede
+no arrancar en CPUs viejas. Lo mismo pasa si compilaste los paquetes con
+<code>-march=silvermont</code>: esos binarios no son portables. Si lo vas a usar con
+WiFi/GPU en máquinas random, no seas tan agresivo con <code>localmodconfig</code> o
+llevá un initramfs genérico con más drivers.</li>
+<li><strong>Puerto USB 3</strong>: esta máquina tiene xHCI; usá el puerto azul para que el
+pendrive no sea el cuello de botella.</li>
+</ol>
+<h2 id="correcciones-a-mi-guía-vieja-de-exherbo">Correcciones a mi guía vieja de Exherbo</h2>
+<p>Cosas que estaban mal o confusas en <code>exherbolinux.md</code> y acá quedan resueltas:</p>
+<ul>
+<li><strong><code>arch-chroot</code> no funciona</strong> con Exherbo. Usá <code>env -i ... chroot</code>, como dice
+la guía oficial.</li>
+<li><strong>El stage real lleva <code>-gcc-</code> en el nombre.</strong> La guía oficial tiene una línea
+con el nombre sin <code>-gcc-</code> que es un typo.</li>
+<li><strong><code>make localyesconfig</code> no es lo mismo que <code>localmodconfig</code>.</strong> <code>localyesconfig</code>
+convierte todo a built-in; para un pendrive conviene <code>localmodconfig</code> y dejar
+built-in solo el camino de arranque.</li>
+<li><strong><code>CONFIG_MSILVERMONT</code> ya no existe en kernels modernos (6.16+).</strong> El script
+viejo lo activaba y fallaba. Para x86-64 se usa el kernel genérico o, si es
+solo para esta laptop, <code>CONFIG_X86_NATIVE_CPU=y</code>.</li>
+<li><strong><code>CONFIG_DRM_I915_GVT</code> no hace falta.</strong> Es para virtualización GVT-g, no para
+que ande la GPU.</li>
+<li><strong>Deshabilitar <code>CONFIG_NET_VENDOR_INTEL</code> no te deja sin WiFi</strong>: tu WiFi es
+Realtek (<code>rtl8723be</code>).</li>
+<li><strong><code>CONFIG_BT_RTL</code> no es un typo, pero es una opción oculta.</strong> El RTL8723B USB
+lo maneja <code>btusb</code>; el soporte Realtek se activa con la opción visible
+<code>CONFIG_BT_HCIBTUSB_RTL=y</code>, que selecciona <code>BT_RTL</code> y genera <code>btrtl</code>.</li>
+<li><strong>Sin USB/SCSI/ext4 built-in no podés arrancar sin initramfs.</strong> Ese era el
+error de fondo del script viejo.</li>
+<li><strong><code>GRUB_DISABLE_OS_PROBER</code></strong>: si usás <code>grub-mkconfig</code> en un pendrive, conviene
+desactivarlo para no mezclar entradas de otros discos.</li>
+</ul>
+<h2 id="errores-de-tus-notas-de-gentoo-que-acá-no-repetimos">Errores de tus notas de Gentoo que acá no repetimos</h2>
+<ul>
+<li><code>ACCEPT_LICENCE</code> está mal escrito: es <code>ACCEPT_LICENSE</code>. En Exherbo, además, la
+gestión de licencias es distinta.</li>
+<li><code>MAKEOPTS=&quot;-j3&quot;</code> en 2 núcleos: mejor <code>jobs=2</code>. Exherbo ignora <code>MAKEOPTS</code> para
+paquetes Exheres.</li>
+<li><code>genfstab</code> y <code>arch-chroot</code> son de Arch; en Exherbo no existen.</li>
+<li><code>KEYMAP=es</code> es el teclado de España, que es el que usás. No lo cambies a
+<code>la-latin1</code> salvo que quieras el latinoamericano.</li>
+<li><code>LANG=en_US.UTF-8</code> es correcto para tu gusto; el stage ya trae ese locale.</li>
+<li>No hay <code>locale-gen</code>/<code>env-update</code> como en Gentoo: usá <code>localedef</code> y
+<code>eclectic env update</code>.</li>
+<li>No uses NetworkManager si te parece bloat: <code>wpa_supplicant</code> + <code>dhcpcd</code>
+alcanza.</li>
+<li><code>iw reg set AR</code> se pierde al reiniciar; por eso acá va <code>country=AR</code> en la
+configuración de <code>wpa_supplicant</code>.</li>
+<li><code>ant_sel=1</code> no es magia: si la señal sigue mal, probá <code>ant_sel=2</code>.</li>
+<li><code>os-prober</code> mezcla sistemas de otros discos; en el pendrive escribimos
+<code>grub.cfg</code> a mano.</li>
+<li>Si el kernel no tiene VFAT, no puede montar la ESP en <code>/boot</code> y el arranque
+falla; acá <code>CONFIG_VFAT_FS=y</code>.</li>
+<li><code>gentoo-kernel-bin</code> no tiene equivalente: el kernel se compila.</li>
+</ul>
+<h2 id="checklist-final">Checklist final</h2>
+<ul>
+<li><input disabled="" type="checkbox"> Confirmé el pendrive con <code>lsblk</code> y no es <code>sda</code>.</li>
+<li><input disabled="" type="checkbox"> GPT con BIOS boot (2 MiB), ESP FAT32 (512 MiB) y raíz ext4.</li>
+<li><input disabled="" type="checkbox"> Stage verificado con <code>sha256sum</code> y extraído en <code>/mnt/exherbo</code>.</li>
+<li><input disabled="" type="checkbox"> fstab por UUID, con <code>noatime</code>.</li>
+<li><input disabled="" type="checkbox"> <code>cave sync</code> y repositorios <code>arbor</code> + <code>hardware</code>.</li>
+<li><input disabled="" type="checkbox"> systemd instalado y <code>eclectic init set systemd</code>.</li>
+<li><input disabled="" type="checkbox"> Kernel x86-64 (genérico o nativo), USB/SCSI/ext4/VFAT built-in, consola visible, resto en módulos.</li>
+<li><input disabled="" type="checkbox"> <code>make -j2</code>, <code>modules_install</code>, <code>install</code>; sé el nombre exacto del kernel.</li>
+<li><input disabled="" type="checkbox"> <code>linux-firmware</code> instalado (WiFi RTL8723BE).</li>
+<li><input disabled="" type="checkbox"> GRUB instalado para UEFI (<code>--removable</code>) y BIOS (<code>i386-pc</code>).</li>
+<li><input disabled="" type="checkbox"> <code>grub.cfg</code> con UUID de la ESP y de la raíz.</li>
+<li><input disabled="" type="checkbox"> Usuario, sudo, locale (<code>en_US.UTF-8</code>), teclado (<code>es</code>) y contraseñas.</li>
+<li><input disabled="" type="checkbox"> <code>wpa_supplicant@wlp1s0</code> y <code>dhcpcd@wlp1s0</code> habilitados.</li>
+<li><input disabled="" type="checkbox"> <code>ant_sel=1</code> probado si la señal del RTL8723BE es mala.</li>
+<li><input disabled="" type="checkbox"> Primer arranque probado en esta máquina antes de confiar en el pendrive.</li>
+</ul>
+
+  </div>
+  <section class="comments" aria-label="Comentarios">
+  <h2>Comentarios</h2>
+  <script src="https://giscus.app/client.js"
+    data-repo="imlauera/giscus"
+    data-repo-id="R_kgDOV5a80w"
+    data-category="General"
+    data-category-id="DIC_kwDOV5a8084DL1K7"
+    data-mapping="pathname"
+    data-strict="0"
+    data-reactions-enabled="1"
+    data-emit-metadata="0"
+    data-input-position="bottom"
+    data-theme="preferred_color_scheme"
+    data-lang="es"
+    crossorigin="anonymous"
+    async>
+  </script>
+</section>
+</article>
+
+  </main>
+  <footer class="site-footer">
+  <a href="/acerca/">acerca</a> · <a href="/servicios/">servicios</a> ·
+  <a href="/index.xml">rss</a> · 
+  <a href="https://github.com/imlauera/">github</a>
+</footer>
+
+  
+  <script src="/js/tts-reader.js" defer></script>
+  
+  
+</body>
+</html>

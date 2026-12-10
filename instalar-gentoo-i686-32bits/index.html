@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Instalar Gentoo i686 (32 bits) en un Celeron N2806: guía completa · Imlauer</title>
+  <meta name="description" content="imlauerandres [at] gmail.com">
+  <link rel="canonical" href="https://imlauera.github.io/instalar-gentoo-i686-32bits/">
+  <link rel="alternate" type="application/rss+xml" href="https://imlauera.github.io/index.xml" title="Imlauer">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="site-header">
+  <a class="site-title" href="/">Imlauer</a>
+</header>
+
+  <main>
+    
+<article class="post">
+  <h1>Instalar Gentoo i686 (32 bits) en un Celeron N2806: guía completa</h1>
+  <p class="meta">
+    <time datetime="2026-12-02">2026-12-02</time>
+    <span class="tags"> · <a href="/tags/linux/">linux</a>, <a href="/tags/gentoo/">gentoo</a></span>
+  </p>
+  
+  
+    
+    
+      
+        
+          
+        
+      
+    
+  
+  
+  
+  
+    
+      
+        
+          
+        
+      
+    
+  
+  
+  
+  
+    
+  
+  
+  
+  
+  <div class="audio-player">
+    <p class="audio-label">Escuchar este artículo</p>
+    <audio controls preload="metadata" src="https://archive.org/download/imlauer-blog-audio-instalar-gentoo-i686-32bits-d0803d10/instalar-gentoo-i686-32bits-bb43dbdb2c.mp3"></audio>
+    <p class="audio-meta"><a href="https://archive.org/download/imlauer-blog-audio-instalar-gentoo-i686-32bits-d0803d10/instalar-gentoo-i686-32bits-bb43dbdb2c.mp3">Descargar MP3</a> · <a href="https://archive.org/details/imlauer-blog-audio-instalar-gentoo-i686-32bits-d0803d10">Ver en Internet Archive</a></p>
+  </div>
+  
+  
+  
+  <section class="tts-reader" data-tts-reader>
+  <p class="audio-label">Leer en voz alta (navegador)</p>
+  <div class="tts-controls">
+    <button type="button" data-tts-play>Leer</button>
+    <button type="button" data-tts-pause disabled>Pausar</button>
+    <button type="button" data-tts-stop disabled>Detener</button>
+    <label class="tts-rate">Velocidad
+      <input type="range" min="0.75" max="2" step="0.05" value="1" data-tts-rate>
+      <span data-tts-rate-value>1.00x</span>
+    </label>
+    <label class="tts-voice">Voz
+      <select data-tts-voice></select>
+    </label>
+  </div>
+  <p class="audio-meta" data-tts-status>Listo para leer.</p>
+  <p class="audio-meta">Usa la voz del navegador (Web Speech API). Para descargar MP3, usá el reproductor/descarga cuando esté disponible.</p>
+</section>
+
+  <div class="content">
+    <h1 id="guía-de-instalación-gentoo-i686-32-bits">Guía de instalación Gentoo i686 (32 bits)</h1>
+<blockquote>
+<p>Basada en la sesión de instalación real en este chat, incluyendo los errores
+encontrados y cómo resolverlos. Sirve para reinstalar <strong>limpio</strong> (recomendado)
+y evitar el desastre que causó instalar el stage3 sobre una partición no formateada.</p>
+</blockquote>
+<hr>
+<h2 id="0-datos-del-equipo-detectados">0. Datos del equipo (detectados)</h2>
+<ul>
+<li><strong>Equipo:</strong> Banghó Suma 1025</li>
+<li><strong>CPU:</strong> Intel Celeron N2806 @ 1.60 GHz (Silvermont / Bay Trail, 2 núcleos, 64-bit capable)</li>
+<li><strong>RAM:</strong> 3.7 GiB</li>
+<li><strong>GPU:</strong> Intel Atom Z36xxx (i915, no necesita firmware)</li>
+<li><strong>WiFi:</strong> Realtek RTL8723BE (driver <code>rtl8723be</code>)</li>
+<li><strong>Bluetooth:</strong> Realtek RTL8723B (driver <code>btusb</code> + <code>rtl_bt</code>)</li>
+<li><strong>Ethernet:</strong> Realtek RTL810xE (driver <code>r8169</code>, sin firmware)</li>
+<li><strong>Discos:</strong>
+<ul>
+<li><code>/dev/sdb1</code> → <code>/boot</code> (vfat)</li>
+<li><code>/dev/sdb2</code> → <code>/</code> (ext4) — <strong>la raíz</strong></li>
+<li><code>/dev/sda2</code> → swap</li>
+</ul>
+</li>
+</ul>
+<hr>
+<h2 id="1-lección-principal-formatear-la-partición-antes-de-extraer-el-stage3">1. LECCIÓN PRINCIPAL: formatear la partición antes de extraer el stage3</h2>
+<p>El gran error de la sesión anterior fue extraer el stage3 i686 <strong>encima de una
+instalación vieja x32</strong> (<code>CHOST=x86_64-pc-linux-gnux32</code>) sin formatear.</p>
+<p>Consecuencias que aparecieron:</p>
+<ul>
+<li>Portage creía instalados paquetes x32 cuyos archivos no existían
+(<code>grep -rl gnux32 /var/db/pkg/*/*/CHOST</code> mostraba ~23 paquetes).</li>
+<li><code>installkernel</code> estaba en el VDB pero <strong>sin binario</strong>.</li>
+<li>Errores de dependencia ABI raros (<code>virtual/libelf</code> / <code>elfutils</code> con <code>abi_x86_32</code>).</li>
+<li><code>dracut</code> &ldquo;instalado&rdquo; pero sin archivos → <strong>no se generaba initramfs</strong>.</li>
+</ul>
+<p><strong>Detección de contaminación:</strong></p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>grep -rl gnux32 /var/db/pkg/*/*/CHOST
+</span></span></code></pre></div><p>Si devuelve algo, la raíz está mezclada (x32 + i686). Lo correcto es reinstalar limpio.</p>
+<hr>
+<h2 id="2-preparación-y-formateo-desde-cero">2. Preparación y formateo (DESDE CERO)</h2>
+<blockquote>
+<p>ADVERTENCIA: esto <strong>borra</strong> la raíz. Respaldá antes <code>/etc/portage</code>, <code>/etc/fstab</code>,
+<code>/var/lib/portage/world</code> y <code>/etc/portage/savedconfig</code>.</p>
+</blockquote>
+<p>Desde el live/Arch, con las particiones desmontadas:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span><span style="color:#75715e"># Verificar que NO esté montada la raíz</span>
+</span></span><span style="display:flex;"><span>umount /mnt/gentoo/boot 2&gt;/dev/null
+</span></span><span style="display:flex;"><span>umount /mnt/gentoo 2&gt;/dev/null
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># Formatear (raíz ext4, boot vfat)</span>
+</span></span><span style="display:flex;"><span>mkfs.ext4 -L gentoo /dev/sdb2
+</span></span><span style="display:flex;"><span>mkfs.vfat -F32 -n BOOT /dev/sdb1
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># Montar</span>
+</span></span><span style="display:flex;"><span>mkdir -p /mnt/gentoo
+</span></span><span style="display:flex;"><span>mount /dev/sdb2 /mnt/gentoo
+</span></span><span style="display:flex;"><span>mkdir -p /mnt/gentoo/boot
+</span></span><span style="display:flex;"><span>mount /dev/sdb1 /mnt/gentoo/boot
+</span></span></code></pre></div><hr>
+<h2 id="3-extraer-el-stage3-i686">3. Extraer el stage3 i686</h2>
+<p>Descargar el stage3 <strong>x86 (i686)</strong> de un mirror oficial y extraerlo:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>cd /mnt/gentoo
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># Ejemplo (ajustar fecha/URL a la actual)</span>
+</span></span><span style="display:flex;"><span>wget https://distfiles.gentoo.org/releases/x86/autobuilds/current-stage3-i686-openrc/stage3-i686-openrc-&lt;FECHA&gt;.tar.xz
+</span></span><span style="display:flex;"><span>tar xpvf stage3-*.tar.xz --xattrs-include<span style="color:#f92672">=</span><span style="color:#e6db74">&#39;*.*&#39;</span> --numeric-owner
+</span></span></code></pre></div><p>Verificar que es i686:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>file /mnt/gentoo/bin/bash
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># -&gt; ELF 32-bit LSB ... Intel i386</span>
+</span></span></code></pre></div><hr>
+<h2 id="4-configuración-base-antes-del-chroot">4. Configuración base antes del chroot</h2>
+<h3 id="41-dns">4.1 DNS</h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>cp --dereference /etc/resolv.conf /mnt/gentoo/etc/
+</span></span></code></pre></div><h3 id="42-montar-pseudo-fs-y-chroot">4.2 Montar pseudo-fs y chroot</h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>mount --types proc /proc /mnt/gentoo/proc
+</span></span><span style="display:flex;"><span>mount --rbind /sys /mnt/gentoo/sys
+</span></span><span style="display:flex;"><span>mount --make-rslave /mnt/gentoo/sys
+</span></span><span style="display:flex;"><span>mount --rbind /dev /mnt/gentoo/dev
+</span></span><span style="display:flex;"><span>mount --make-rslave /mnt/gentoo/dev
+</span></span><span style="display:flex;"><span>mount --bind /run /mnt/gentoo/run
+</span></span><span style="display:flex;"><span>mount --make-slave /mnt/gentoo/run
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>chroot /mnt/gentoo /bin/bash
+</span></span><span style="display:flex;"><span>source /etc/profile
+</span></span><span style="display:flex;"><span>export PS1<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;(chroot) </span><span style="color:#e6db74">${</span>PS1<span style="color:#e6db74">}</span><span style="color:#e6db74">&#34;</span>
+</span></span></code></pre></div><hr>
+<h2 id="5-sincronizar-el-árbol-de-portage">5. Sincronizar el árbol de Portage</h2>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>emerge-webrsync
+</span></span></code></pre></div><p>Si dice que ya está al día pero querés forzar:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>rm -f /var/db/repos/gentoo/metadata/timestamp.x
+</span></span><span style="display:flex;"><span>emerge-webrsync
+</span></span></code></pre></div><hr>
+<h2 id="6-perfil">6. Perfil</h2>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>eselect profile list
+</span></span><span style="display:flex;"><span>eselect profile set default/linux/x86/23.0/i686
+</span></span></code></pre></div><p>Verificar: <code>eselect profile show</code> → <code>default/linux/x86/23.0/i686</code>.</p>
+<hr>
+<h2 id="7-etcportagemakeconf-configuración-usada">7. <code>/etc/portage/make.conf</code> (configuración usada)</h2>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span><span style="color:#75715e"># Flags de compilación. Silvermont = CPU del Celeron N2806.</span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># -O2 recomendado; -O1/-O0 compilan más rápido pero el sistema rinde menos.</span>
+</span></span><span style="display:flex;"><span>COMMON_FLAGS<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;-O2 -march=silvermont -pipe&#34;</span>
+</span></span><span style="display:flex;"><span>CFLAGS<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;</span><span style="color:#e6db74">${</span>COMMON_FLAGS<span style="color:#e6db74">}</span><span style="color:#e6db74">&#34;</span>
+</span></span><span style="display:flex;"><span>CXXFLAGS<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;</span><span style="color:#e6db74">${</span>COMMON_FLAGS<span style="color:#e6db74">}</span><span style="color:#e6db74">&#34;</span>
+</span></span><span style="display:flex;"><span>FCFLAGS<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;</span><span style="color:#e6db74">${</span>COMMON_FLAGS<span style="color:#e6db74">}</span><span style="color:#e6db74">&#34;</span>
+</span></span><span style="display:flex;"><span>FFLAGS<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;</span><span style="color:#e6db74">${</span>COMMON_FLAGS<span style="color:#e6db74">}</span><span style="color:#e6db74">&#34;</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># Idioma de los mensajes de build</span>
+</span></span><span style="display:flex;"><span>LC_MESSAGES<span style="color:#f92672">=</span>en_US.UTF-8
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># No compilar tests (no los ejecuta salvo FEATURES=test)</span>
+</span></span><span style="display:flex;"><span>USE<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;-test&#34;</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># 2 núcleos reales (sin HT): -j2 es lo más eficiente</span>
+</span></span><span style="display:flex;"><span>MAKEOPTS<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;-j2&#34;</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>ACCEPT_LICENSE<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;*&#34;</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># Flags de CPU detectados por cpuid2cpuflags (Silvermont)</span>
+</span></span><span style="display:flex;"><span>CPU_FLAGS_X86<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;mmx mmxext pclmul popcnt rdrand sse sse2 sse3 sse4_1 sse4_2 ssse3&#34;</span>
+</span></span></code></pre></div><blockquote>
+<p>NOTA: <code>-march=native</code> en un toolchain i686 sigue generando <strong>32 bits</strong>;
+equivale a <code>silvermont</code> en este equipo. <code>-march=i486/i686</code> no compila más rápido,
+solo limita instrucciones.</p>
+</blockquote>
+<h3 id="71-flags-de-cpu-opcional-si-no-los-pusiste-en-makeconf">7.1 Flags de CPU (opcional, si no los pusiste en make.conf)</h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>emerge --oneshot app-portage/cpuid2cpuflags
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># Sintaxis correcta para package.use (un solo átomo, con &#34;:&#34;):</span>
+</span></span><span style="display:flex;"><span>echo <span style="color:#e6db74">&#39;*/* CPU_FLAGS_X86: mmx mmxext pclmul popcnt rdrand sse sse2 sse3 sse4_1 sse4_2 ssse3&#39;</span> <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  &gt; /etc/portage/package.use/00cpu-flags
+</span></span></code></pre></div><hr>
+<h2 id="8-actualizar-el-sistema-base">8. Actualizar el sistema base</h2>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>emerge --ask --verbose --update --deep --newuse @world
+</span></span></code></pre></div><hr>
+<h2 id="9-zona-horaria-locale-hostname">9. Zona horaria, locale, hostname</h2>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span><span style="color:#75715e"># Zona horaria</span>
+</span></span><span style="display:flex;"><span>ln -sf /usr/share/zoneinfo/America/Buenos_Aires /etc/localtime
+</span></span><span style="display:flex;"><span>emerge --config sys-libs/timezone-data
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># Locale (editar /etc/locale.gen y descomentar en_US.UTF-8 UTF-8)</span>
+</span></span><span style="display:flex;"><span>locale-gen
+</span></span><span style="display:flex;"><span>eselect locale list
+</span></span><span style="display:flex;"><span>eselect locale set &lt;N&gt;
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># Hostname</span>
+</span></span><span style="display:flex;"><span>echo <span style="color:#e6db74">&#34;arch&#34;</span> &gt; /etc/hostname
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>env-update <span style="color:#f92672">&amp;&amp;</span> source /etc/profile <span style="color:#f92672">&amp;&amp;</span> export PS1<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;(chroot) </span><span style="color:#e6db74">${</span>PS1<span style="color:#e6db74">}</span><span style="color:#e6db74">&#34;</span>
+</span></span></code></pre></div><hr>
+<h2 id="10-firmware-solo-lo-que-necesita-este-equipo">10. Firmware (solo lo que necesita este equipo)</h2>
+<h3 id="101-microcódigo-intel-carga-temprana">10.1 Microcódigo Intel (carga temprana)</h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>mkdir -p /etc/portage/package.use
+</span></span><span style="display:flex;"><span>echo <span style="color:#e6db74">&#39;sys-firmware/intel-microcode initramfs&#39;</span> &gt;&gt; /etc/portage/package.use/intel-microcode
+</span></span><span style="display:flex;"><span>time emerge sys-firmware/intel-microcode
+</span></span></code></pre></div><blockquote>
+<p>El USE <code>initramfs</code> hace que el microcódigo se empaquete en el initramfs (early
+microcode). Sin ese flag solo queda en <code>/lib/firmware</code> y se carga (si acaso) tarde.</p>
+</blockquote>
+<h4 id="por-qué-hace-falta-intel-microcode">¿Por qué hace falta <code>intel-microcode</code>?</h4>
+<ul>
+<li><strong><code>linux-firmware</code> NO incluye microcódigo de CPU.</strong> Son cosas distintas:
+<ul>
+<li><code>linux-firmware</code> = firmware de <strong>periféricos</strong> (WiFi, GPU, Ethernet, Bluetooth…).</li>
+<li><code>sys-firmware/intel-microcode</code> = actualizaciones de <strong>microcódigo del CPU</strong>.</li>
+</ul>
+</li>
+<li>El microcódigo corrige <strong>erratas del silicio</strong>, estabilidad y <strong>vulnerabilidades</strong>
+(Spectre/MDS y bugs propios de la familia). El de la BIOS/UEFI suele ser viejo;
+el paquete de la distro trae la revisión más nueva.</li>
+<li><strong>Silvermont / Bay Trail (Celeron N2806) tiene erratas</strong> que el microcódigo corrige,
+así que en este equipo es especialmente recomendable.</li>
+<li><strong>Carga temprana:</strong> con <code>USE=initramfs</code> el kernel aplica el microcódigo <em>antes</em> de
+arrancar los demás núcleos y el resto del sistema (mejor para seguridad/estabilidad).
+Sin initramfs se carga tarde (peor) o directamente no se carga.</li>
+<li><strong>No es obligatorio para arrancar</strong>, pero sí recomendable.</li>
+</ul>
+<h4 id="y-en-arch">¿Y en Arch?</h4>
+<p>En Arch <strong>tampoco</strong> viene dentro de <code>linux-firmware</code>: es un paquete aparte,
+<code>intel-ucode</code> (o <code>amd-ucode</code>), y hay que agregarlo al gestor de arranque
+(<code>initrd /intel-ucode.img</code> en GRUB, o la entrada de systemd-boot) para la carga
+temprana. Es el mismo concepto; Gentoo lo automatiza con <code>USE=initramfs</code> +
+<code>installkernel</code>/<code>dracut</code>.</p>
+<h3 id="102-linux-firmware-wifi-realtek--bluetooth">10.2 Linux firmware (WiFi Realtek + Bluetooth)</h3>
+<p>No existe paquete dividido para Realtek, así que se instala <code>linux-firmware</code>
+pero limitado con <code>savedconfig</code> a lo necesario:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>echo <span style="color:#e6db74">&#39;sys-kernel/linux-firmware savedconfig&#39;</span> &gt; /etc/portage/package.use/linux-firmware
+</span></span><span style="display:flex;"><span>mkdir -p /etc/portage/savedconfig/sys-kernel
+</span></span><span style="display:flex;"><span>cat &gt; /etc/portage/savedconfig/sys-kernel/linux-firmware <span style="color:#e6db74">&lt;&lt;&#39;EOF&#39;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">rtlwifi/rtl8723befw.bin
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">rtlwifi/rtl8723befw_36.bin
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">rtl_bt/rtl8723b_fw.bin
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">rtl_bt/rtl8723b_config.bin
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">EOF</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>time emerge sys-kernel/linux-firmware sys-firmware/intel-microcode
+</span></span></code></pre></div><blockquote>
+<p><code>-march</code> NO afecta al firmware: son blobs de datos, no se compilan.
+<code>linux-firmware</code> instala TODO el conjunto salvo que uses savedconfig.</p>
+</blockquote>
+<h3 id="103-regenerar-el-initramfs-tras-instalar-firmware">10.3 Regenerar el initramfs tras instalar firmware</h3>
+<p>Si emergés <code>linux-firmware</code>/<code>intel-microcode</code> <strong>junto con</strong> el kernel en la misma
+transacción, el postinst del kernel puede avisar:</p>
+<pre tabindex="0"><code>* sys-kernel/linux-firmware not found installed on your system.
+</code></pre><p>Es solo por el <strong>orden de merge</strong> (el kernel se instaló antes de registrar el
+firmware). Como el initramfs se generó en ese momento sin el firmware, conviene
+regenerarlo una vez que firmware y microcódigo estén instalados:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>time emerge --config sys-kernel/gentoo-kernel-bin:6.18.65
+</span></span></code></pre></div><p>Eso vuelve a correr <code>installkernel</code>/<code>dracut</code> y mete el microcódigo y el firmware
+en el initramfs.</p>
+<hr>
+<h2 id="11-dependencias-de-compilación-que-fallaron-instalar-a-mano">11. Dependencias de compilación que fallaron (instalar a mano)</h2>
+<p>En esta sesión, <code>bc</code> y <code>cpio</code> no se arrastraron automáticamente y rompieron el build:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>time emerge app-arch/cpio sys-devel/bc
+</span></span></code></pre></div><ul>
+<li><code>bc</code> → lo usa el kernel para generar <code>include/generated/timeconst.h</code>.</li>
+<li><code>cpio</code> → lo usa <code>linux-firmware</code> para armar la imagen de microcódigo AMD (<code>amd-uc.img</code>).</li>
+</ul>
+<hr>
+<h2 id="12-kernel-gentoo-kernel-bin">12. Kernel (<code>gentoo-kernel-bin</code>)</h2>
+<h3 id="121-desenmascarar-elfutils-testing-x86-si-es-necesario">12.1 Desenmascarar <code>elfutils</code> (testing ~x86) si es necesario</h3>
+<p><code>gentoo-kernel-bin</code> depende de <code>virtual/libelf</code> → <code>dev-libs/elfutils</code>, y en x86
+la versión válida estaba en testing:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>echo <span style="color:#e6db74">&#39;dev-libs/elfutils ~x86&#39;</span> &gt;&gt; /etc/portage/package.accept_keywords/zzz_automask
+</span></span></code></pre></div><blockquote>
+<p>Si da un error de dependencia ABI con <code>virtual/libelf</code>, recompilar el virtual
+regenera la dependencia en el VDB:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>emerge --oneshot virtual/libelf
+</span></span></code></pre></div></blockquote>
+<h3 id="122-installkernel-con-dracut">12.2 <code>installkernel</code> con dracut</h3>
+<p><code>gentoo-kernel-bin</code> usa <code>installkernel</code> para copiar el kernel a <code>/boot</code>. Para que
+genere initramfs hay que habilitar <code>dracut</code> en <code>installkernel</code>:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>echo <span style="color:#e6db74">&#39;sys-kernel/installkernel dracut&#39;</span> &gt;&gt; /etc/portage/package.use/installkernel
+</span></span><span style="display:flex;"><span>time emerge --oneshot sys-kernel/dracut sys-kernel/installkernel
+</span></span></code></pre></div><h3 id="123-compilarinstalar-el-kernel">12.3 Compilar/instalar el kernel</h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span><span style="color:#75715e"># keepwork/noclean conserva el work dir si falla (usa bastante disco)</span>
+</span></span><span style="display:flex;"><span>FEATURES<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;keepwork noclean&#34;</span> time emerge --ask --verbose gentoo-kernel-bin
+</span></span></code></pre></div><blockquote>
+<p>Si falla en el postinst (p.ej. <code>installkernel: command not found</code>), no recompiles:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>time emerge --config <span style="color:#e6db74">&#39;=sys-kernel/gentoo-kernel-bin-6.18.65:6.18.65&#39;</span>
+</span></span></code></pre></div><p>Eso re-ejecuta solo la fase que copia a <code>/boot</code> y genera initramfs.</p>
+</blockquote>
+<h3 id="124-necesito-initramfs">12.4 ¿Necesito initramfs?</h3>
+<p>En <strong>este</strong> equipo <strong>no es obligatorio</strong>: el kernel trae compilados dentro
+<code>SATA_AHCI=y</code>, <code>ATA=y</code>, <code>EXT4_FS=y</code>, <code>BLK_DEV_SD=y</code>, <code>USB_HID=y</code>,
+<code>DEVTMPFS_MOUNT=y</code>, y la raíz es ext4 directa (sin LVM ni LUKS).</p>
+<p>Solo haría falta initramfs si: raíz en LVM/LUKS/RAID, controlador/FS como módulo,
+o para cargar microcódigo temprano (opcional).</p>
+<p>Verificar el resultado:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>ls -lh /boot
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># vmlinuz-6.18.65-gentoo-dist-bin</span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># System.map-...</span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># config-...</span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># initramfs-...  (si dracut funcionó)</span>
+</span></span></code></pre></div><hr>
+<h2 id="13-etcfstab-valores-de-la-sesión-ajustar-uuid-tras-formatear">13. <code>/etc/fstab</code> (valores de la sesión; ajustar UUID tras formatear)</h2>
+<pre tabindex="0"><code>UUID=&lt;uuid-raiz&gt;   /       ext4  rw,relatime                          0 1
+UUID=&lt;uuid-boot&gt;   /boot   vfat  rw,relatime,fmask=0022,dmask=0022,codepage=437,iocharset=ascii,shortname=mixed,utf8,errors=remount-ro  0 2
+UUID=&lt;uuid-swap&gt;   none    swap  defaults                             0 0
+</code></pre><p>Obtener UUID con <code>blkid</code> (desde el live).</p>
+<hr>
+<h2 id="14-pasos-finales-antes-del-primer-arranque">14. Pasos finales antes del primer arranque</h2>
+<blockquote>
+<p>Configuración que se hace después del kernel, dentro del chroot.</p>
+</blockquote>
+<h3 id="141-locale-utf-8">14.1 Locale UTF-8</h3>
+<p>Por defecto quedó activo solo <code>en_US</code> (sin UTF-8). Editá <code>/etc/locale.gen</code> y
+descomentá la línea UTF-8:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>nano /etc/locale.gen      <span style="color:#75715e"># descomentar: en_US.UTF-8 UTF-8</span>
+</span></span><span style="display:flex;"><span>locale-gen
+</span></span><span style="display:flex;"><span>eselect locale list
+</span></span><span style="display:flex;"><span>eselect locale set en_US.utf8
+</span></span><span style="display:flex;"><span>env-update <span style="color:#f92672">&amp;&amp;</span> source /etc/profile
+</span></span></code></pre></div><h3 id="142-etchosts">14.2 <code>/etc/hosts</code></h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>cat &gt;&gt; /etc/hosts <span style="color:#e6db74">&lt;&lt;&#39;EOF&#39;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">127.0.0.1   gentoo localhost
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">::1         gentoo localhost
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">EOF</span>
+</span></span></code></pre></div><h3 id="143-root-usuario-y-sudo">14.3 Root, usuario y sudo</h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>passwd                                  <span style="color:#75715e"># contraseña de root</span>
+</span></span><span style="display:flex;"><span>useradd -m -G wheel,audio,video,usb -s /bin/bash tuusuario
+</span></span><span style="display:flex;"><span>passwd tuusuario
+</span></span><span style="display:flex;"><span>time emerge app-admin/sudo
+</span></span><span style="display:flex;"><span>visudo                                  <span style="color:#75715e"># descomentar: %wheel ALL=(ALL:ALL) ALL</span>
+</span></span></code></pre></div><h3 id="144-red-por-cable-ethernet-enp2s0">14.4 Red por cable (Ethernet, <code>enp2s0</code>)</h3>
+<p>Si vas a usar cable:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>time emerge net-misc/dhcpcd      <span style="color:#75715e"># ya instalado</span>
+</span></span><span style="display:flex;"><span>rc-update add dhcpcd default
+</span></span></code></pre></div><h3 id="145-wifi-rtl8723be-interfaz-wlp1s0">14.5 WiFi (RTL8723BE, interfaz <code>wlp1s0</code>)</h3>
+<p>El firmware ya está instalado y el módulo es <code>rtl8723be=m</code>. En este equipo la
+interfaz inalámbrica es <strong><code>wlp1s0</code></strong> (nombre predecible) y la Ethernet <code>enp2s0</code>.</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span><span style="color:#75715e"># 1) wpa_supplicant</span>
+</span></span><span style="display:flex;"><span>time emerge net-wireless/wpa_supplicant
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># 2) credenciales (reemplazar SSID y contraseña)</span>
+</span></span><span style="display:flex;"><span>mkdir -p /etc/wpa_supplicant
+</span></span><span style="display:flex;"><span>cat &gt; /etc/wpa_supplicant/wpa_supplicant.conf <span style="color:#e6db74">&lt;&lt;&#39;EOF&#39;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">ctrl_interface=DIR=/run/wpa_supplicant GROUP=wheel
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">update_config=1
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">EOF</span>
+</span></span><span style="display:flex;"><span>wpa_passphrase <span style="color:#e6db74">&#34;TU_SSID&#34;</span> <span style="color:#e6db74">&#34;TU_PASSWORD&#34;</span> &gt;&gt; /etc/wpa_supplicant/wpa_supplicant.conf
+</span></span><span style="display:flex;"><span>chmod <span style="color:#ae81ff">600</span> /etc/wpa_supplicant/wpa_supplicant.conf
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># 3) netifrc maneja wlp1s0 con DHCP</span>
+</span></span><span style="display:flex;"><span>cat &gt;&gt; /etc/conf.d/net <span style="color:#e6db74">&lt;&lt;&#39;EOF&#39;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">modules_wlp1s0=&#34;wpa_supplicant&#34;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">config_wlp1s0=&#34;dhcp&#34;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">EOF</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>ln -sf /etc/init.d/net.lo /etc/init.d/net.wlp1s0
+</span></span><span style="display:flex;"><span>rc-update add net.wlp1s0 default
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># 4) NO activar el servicio dhcpcd si usás netifrc (evita conflicto)</span>
+</span></span><span style="display:flex;"><span>rc-update del dhcpcd default 2&gt;/dev/null
+</span></span></code></pre></div><blockquote>
+<p>Red oculta: agregá <code>scan_ssid=1</code> dentro del bloque <code>network={...}</code>.
+Opcional: <code>time emerge net-wireless/wireless-regdb</code> (dominio regulatorio).
+Verificación tras boot: <code>ip a show wlp1s0</code>, <code>iw dev wlp1s0 link</code>, <code>ping -c3 1.1.1.1</code>.</p>
+</blockquote>
+<p><strong>Problemas reales que pasaron (WiFi):</strong></p>
+<ul>
+<li>La interfaz es <code>wlp1s0</code> (nombre predecible), <strong>no</strong> <code>wlan0</code>. Usar <code>wlan0</code> da
+<code>No such device</code>.</li>
+<li>No correr <code>wpa_supplicant</code> a mano si <code>net.wlp1s0</code> (netifrc) ya está activo:
+dos instancias sobre la misma interfaz producen <code>CTRL-EVENT-SCAN-FAILED ret=-16</code>
+(device busy) y <code>dhcpcd</code> se queda en <code>waiting for carrier</code>. Usá solo el servicio
+o solo la prueba manual, nunca ambos.</li>
+<li>Si se trabó:
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>rc-service net.wlp1s0 stop
+</span></span><span style="display:flex;"><span>killall wpa_supplicant dhcpcd 2&gt;/dev/null
+</span></span><span style="display:flex;"><span>rm -f /run/wpa_supplicant/wlp1s0
+</span></span><span style="display:flex;"><span>rc-service net.wlp1s0 start
+</span></span></code></pre></div></li>
+<li><strong>RTL8723BE (muy común):</strong> antena equivocada o power save → señal nula/no asocia.
+Fijar antena y desactivar ahorro de energía; agregar dominio regulatorio (AR):
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>mkdir -p /etc/modprobe.d
+</span></span><span style="display:flex;"><span>cat &gt; /etc/modprobe.d/rtl8723be.conf <span style="color:#e6db74">&lt;&lt;&#39;EOF&#39;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74"># si no conecta o la señal es mala, probar ant_sel=1 en vez de ant_sel=2
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">options rtl8723be ant_sel=2 fwlps=0 ips=0
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">EOF</span>
+</span></span><span style="display:flex;"><span>cat &gt; /etc/modprobe.d/cfg80211.conf <span style="color:#e6db74">&lt;&lt;&#39;EOF&#39;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">options cfg80211 ieee80211_regdom=AR
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">EOF</span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># aplicar (o reiniciar)</span>
+</span></span><span style="display:flex;"><span>modprobe -rv rtl8723be <span style="color:#f92672">&amp;&amp;</span> modprobe -v rtl8723be
+</span></span><span style="display:flex;"><span>rc-service net.wlp1s0 restart
+</span></span></code></pre></div>Y en <code>wpa_supplicant.conf</code> agregar <code>country=AR</code> (arriba, junto a <code>ctrl_interface</code>).
+Comprobar: <code>dmesg | grep rtl8723be</code>, <code>iw reg get</code>.</li>
+<li>Revisar bloqueo por rfkill: <code>rfkill list</code> (si está bloqueado: <code>rfkill unblock wifi</code>).</li>
+</ul>
+<h3 id="146-bootloader-grub">14.6 Bootloader (GRUB)</h3>
+<p>El equipo arranca en <strong>UEFI de 64 bits</strong> (<code>/sys/firmware/efi/fw_platform_size</code> = 64)
+aunque el sistema sea i686, y <code>/boot</code> es la ESP (vfat).</p>
+<p><strong>Opción A — Instalar/gestionar GRUB desde Arch (recomendado si hacés dual boot):</strong></p>
+<p>Montá Gentoo y ejecutá <code>grub-install</code> desde Arch apuntando al <code>/boot</code> de Gentoo
+(que es la ESP, montada en <code>/mnt/gentoo/boot</code>). Importante: usar <code>--boot-directory</code>
+para no pisar los módulos de <code>/boot</code> de Arch.</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span><span style="color:#75715e"># en Arch (NO en chroot)</span>
+</span></span><span style="display:flex;"><span>sudo mount /dev/sdb2 /mnt/gentoo
+</span></span><span style="display:flex;"><span>sudo mount /dev/sdb1 /mnt/gentoo/boot
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>sudo grub-install --target<span style="color:#f92672">=</span>x86_64-efi <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  --efi-directory<span style="color:#f92672">=</span>/mnt/gentoo/boot <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  --boot-directory<span style="color:#f92672">=</span>/mnt/gentoo/boot <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  --bootloader-id<span style="color:#f92672">=</span>Gentoo
+</span></span></code></pre></div><p>Luego generá la config (mejor desde el chroot, para que tome los kernels de Gentoo):</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>sudo arch-chroot /mnt/gentoo grub-mkconfig -o /boot/grub/grub.cfg
+</span></span></code></pre></div><p>Alternativa: si preferís mantener un solo GRUB (el de Arch) y solo agregar la
+entrada de Gentoo, no instales otro GRUB y regenerá la config de Arch:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>sudo os-prober
+</span></span><span style="display:flex;"><span>sudo grub-mkconfig -o /boot/grub/grub.cfg
+</span></span></code></pre></div><p>(Para que <code>os-prober</code> detecte Gentoo: <code>GRUB_DISABLE_OS_PROBER=false</code> en
+<code>/etc/default/grub</code> y paquete <code>os-prober</code> instalado.)</p>
+<p><strong>Comando que efectivamente arregló el arranque (desde Arch, Gentoo montado en
+<code>/mnt/gentoo</code>):</strong></p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>sudo mount /dev/sdb2 /mnt/gentoo
+</span></span><span style="display:flex;"><span>sudo mount /dev/sdb1 /mnt/gentoo/boot
+</span></span><span style="display:flex;"><span>sudo grub-install --target<span style="color:#f92672">=</span>x86_64-efi --efi-directory<span style="color:#f92672">=</span>/mnt/gentoo/boot --bootloader-id<span style="color:#f92672">=</span>Gentoo --removable
+</span></span><span style="display:flex;"><span>sudo arch-chroot /mnt/gentoo grub-mkconfig -o /boot/grub/grub.cfg
+</span></span></code></pre></div><p>Notas del fallo real:</p>
+<ul>
+<li>En el chroot se usó <code>--target=x86_64</code> (incorrecto); el target UEFI es <code>x86_64-efi</code>.</li>
+<li>El <code>grub</code> de Gentoo estaba compilado solo para BIOS (<code>i386-pc</code>); para instalar
+desde Gentoo hay que poner <code>GRUB_PLATFORMS=&quot;efi-64&quot;</code> en <code>make.conf</code> y recompilar.</li>
+<li>La entrada NVRAM &ldquo;Gentoo&rdquo; vieja apuntaba a <code>sda1</code> (disco de Arch), no a <code>sdb1</code>.
+Se corrigió con:
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>sudo efibootmgr -b <span style="color:#ae81ff">0000</span> -B
+</span></span><span style="display:flex;"><span>sudo efibootmgr --create --disk /dev/sdb --part <span style="color:#ae81ff">1</span> --label <span style="color:#e6db74">&#34;Gentoo&#34;</span> --loader <span style="color:#e6db74">&#39;\EFI\Gentoo\grubx64.efi&#39;</span>
+</span></span></code></pre></div></li>
+<li><code>--removable</code> crea <code>EFI/BOOT/BOOTX64.EFI</code> (fallback), útil si la NVRAM no coincide.</li>
+</ul>
+<p><strong>Opción B — Instalar GRUB desde el chroot de Gentoo (UEFI 64-bit):</strong></p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>echo <span style="color:#e6db74">&#39;GRUB_PLATFORMS=&#34;efi-64&#34;&#39;</span> &gt;&gt; /etc/portage/make.conf
+</span></span><span style="display:flex;"><span>time emerge sys-boot/grub
+</span></span><span style="display:flex;"><span>grub-install --target<span style="color:#f92672">=</span>x86_64-efi --efi-directory<span style="color:#f92672">=</span>/boot --bootloader-id<span style="color:#f92672">=</span>Gentoo
+</span></span><span style="display:flex;"><span>grub-mkconfig -o /boot/grub/grub.cfg
+</span></span></code></pre></div><blockquote>
+<p>Si <code>grub-install</code> se queja de <code>efivarfs</code>:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>mount -t efivarfs efivarfs /sys/firmware/efi/efivars
+</span></span></code></pre></div><p><code>--removable</code> instala en <code>EFI/BOOT/BOOTX64.EFI</code> (útil en UEFIs caprichosas).
+En BIOS/Legacy sería <code>grub-install /dev/sdb</code>.</p>
+</blockquote>
+<p>Verificar que la entrada tenga kernel + initramfs:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>grep -E <span style="color:#e6db74">&#39;linux|initrd&#39;</span> /boot/grub/grub.cfg   <span style="color:#75715e"># o /mnt/gentoo/boot/grub/grub.cfg</span>
+</span></span></code></pre></div><h3 id="147-servicios-base-openrc">14.7 Servicios base (OpenRC)</h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>rc-update add hostname boot
+</span></span><span style="display:flex;"><span>rc-update add swap boot
+</span></span></code></pre></div><h3 id="148-salir-y-reiniciar">14.8 Salir y reiniciar</h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>exit
+</span></span><span style="display:flex;"><span>umount -R /mnt/gentoo
+</span></span><span style="display:flex;"><span>reboot
+</span></span></code></pre></div><p>Al reiniciar, quitá el USB live y verificá con la sección <strong>17</strong> (<code>uname -a</code>,
+<code>dmesg | grep -i microcode</code>, red, WiFi, etc.).</p>
+<hr>
+<h2 id="15-bitácora-completa-de-problemas-todos-los-que-aparecieron">15. Bitácora completa de problemas (todos los que aparecieron)</h2>
+<h3 id="151-emerge-webrsync-no-sincronizaba">15.1 <code>emerge-webrsync</code> no sincronizaba</h3>
+<ul>
+<li><strong>Síntoma:</strong> decía que el árbol ya estaba actualizado aunque se forzara el snapshot.</li>
+<li><strong>Causa:</strong> el <code>timestamp.x</code> local coincidía con el del snapshot, así que no bajaba nada.</li>
+<li><strong>Solución:</strong> borrar el timestamp y reintentar.
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>rm -f /var/db/repos/gentoo/metadata/timestamp.x
+</span></span><span style="display:flex;"><span>emerge-webrsync
+</span></span></code></pre></div></li>
+</ul>
+<h3 id="152-selección-de-perfil">15.2 Selección de perfil</h3>
+<ul>
+<li><strong>Síntoma:</strong> dudas sobre qué perfil usar (x86 vs amd64, i686).</li>
+<li><strong>Causa:</strong> CPU de 64 bits pero se quería sistema 32 bits.</li>
+<li><strong>Solución:</strong> perfil <code>default/linux/x86/23.0/i686</code> con <code>eselect profile set</code>.</li>
+</ul>
+<h3 id="153-ajuste-de-cflags--o0---o1---o2">15.3 Ajuste de <code>CFLAGS</code> (<code>-O0</code> / <code>-O1</code> / <code>-O2</code>)</h3>
+<ul>
+<li><strong>Síntoma:</strong> builds muy lentos (kernel ~55 min) y dudas sobre optimización.</li>
+<li><strong>Causa:</strong> se probó <code>-O0</code> y <code>-O1</code> para acelerar la compilación.</li>
+<li><strong>Solución/Decisión:</strong> <code>-O2 -march=silvermont</code> para uso normal (el sistema rinde
+mejor); <code>-O0</code> solo si se prioriza tiempo de build por sobre rendimiento.
+<code>-march=native</code> en toolchain i686 sigue generando 32 bits.</li>
+</ul>
+<h3 id="154-sintaxis-de-cpu_flags_x86-en-packageuse">15.4 Sintaxis de <code>CPU_FLAGS_X86</code> en <code>package.use</code></h3>
+<ul>
+<li><strong>Síntoma:</strong> warning/ignorado por sintaxis incorrecta.</li>
+<li><strong>Causa:</strong> hay que usar un solo átomo y <code>:</code> antes de la variable.</li>
+<li><strong>Solución:</strong> <code>*/* CPU_FLAGS_X86: mmx ...</code> (con <code>:</code>), o directamente en <code>make.conf</code>.</li>
+</ul>
+<h3 id="155-reconfiguración-de-gcc--gcc-config">15.5 Reconfiguración de <code>gcc</code> / <code>gcc-config</code></h3>
+<ul>
+<li><strong>Síntoma:</strong> tras actualizar el toolchain había que fijar la versión activa.</li>
+<li><strong>Solución:</strong> <code>gcc-config</code> / <code>eselect</code> para seleccionar el compilador y <code>env-update</code>.</li>
+</ul>
+<h3 id="156-elfutils-enmascarado-x86">15.6 <code>elfutils</code> enmascarado (<code>~x86</code>)</h3>
+<ul>
+<li><strong>Síntoma:</strong> no se podía instalar por keyword (testing).</li>
+<li><strong>Causa:</strong> en x86 la versión necesaria estaba en <code>~x86</code>.</li>
+<li><strong>Solución:</strong>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>echo <span style="color:#e6db74">&#39;dev-libs/elfutils ~x86&#39;</span> &gt;&gt; /etc/portage/package.accept_keywords/zzz_automask
+</span></span></code></pre></div></li>
+</ul>
+<h3 id="157-error-de-dependencia-abi-con-virtuallibelf">15.7 Error de dependencia ABI con <code>virtual/libelf</code></h3>
+<ul>
+<li><strong>Síntoma:</strong> <code>virtual/libelf</code> pedía <code>abi_x86_32</code> u otra combinación imposible.</li>
+<li><strong>Causa:</strong> metadata obsoleta en el VDB (restos x32) para el paquete virtual.</li>
+<li><strong>Solución:</strong> recompilar el virtual para regenerar su metadata.
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>emerge --oneshot virtual/libelf
+</span></span></code></pre></div></li>
+</ul>
+<h3 id="158-bc-command-not-found-falla-el-kernel">15.8 <code>bc: command not found</code> (falla el kernel)</h3>
+<ul>
+<li><strong>Síntoma:</strong> el build del kernel fallaba al generar <code>include/generated/timeconst.h</code>.</li>
+<li><strong>Causa:</strong> faltaba <code>sys-devel/bc</code> (no se arrastró como dependencia).</li>
+<li><strong>Solución:</strong> <code>emerge sys-devel/bc</code>.</li>
+</ul>
+<h3 id="159-cpio-command-not-found-falla-linux-firmware">15.9 <code>cpio: command not found</code> (falla <code>linux-firmware</code>)</h3>
+<ul>
+<li><strong>Síntoma:</strong> <code>linux-firmware</code> fallaba al armar la imagen de microcódigo AMD.</li>
+<li><strong>Causa:</strong> faltaba <code>app-arch/cpio</code>.</li>
+<li><strong>Solución:</strong> <code>emerge app-arch/cpio</code>.</li>
+</ul>
+<h3 id="1510-disco-lleno-no-space-left-on-device">15.10 Disco lleno (<code>No space left on device</code>)</h3>
+<ul>
+<li><strong>Síntoma:</strong> <code>linux-firmware</code> abortaba a mitad por falta de espacio.</li>
+<li><strong>Causa:</strong> el paquete completo es enorme y el disco/<code>/var/tmp</code> se llenó.</li>
+<li><strong>Solución:</strong> limpiar y limitar el contenido.
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>rm -rf /var/tmp/portage/* /var/cache/distfiles/*
+</span></span></code></pre></div>Y usar <code>savedconfig</code> en <code>linux-firmware</code> (ver sección 10.2).</li>
+</ul>
+<h3 id="1511-installkernel-command-not-found">15.11 <code>installkernel: command not found</code></h3>
+<ul>
+<li><strong>Síntoma:</strong> el kernel se compilaba pero el postinst fallaba al copiar a <code>/boot</code>.</li>
+<li><strong>Causa:</strong> <code>sys-kernel/installkernel</code> figuraba en el VDB (x32) <strong>sin binario</strong>.</li>
+<li><strong>Solución:</strong> reinstalar el paquete.
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>emerge --oneshot sys-kernel/installkernel
+</span></span></code></pre></div></li>
+</ul>
+<h3 id="1512-sin-initramfs-initrd_gen-none">15.12 Sin initramfs (<code>INITRD_GEN none</code>)</h3>
+<ul>
+<li><strong>Síntoma:</strong> tras desplegar el kernel no había <code>initramfs-*.img</code>.</li>
+<li><strong>Causa:</strong> el <code>installkernel</code> reinstalado perdió el USE <code>dracut</code>, y el <code>dracut</code>
+&ldquo;instalado&rdquo; era un fantasma x32 sin archivos.</li>
+<li><strong>Solución:</strong> habilitar <code>dracut</code> y reinstalar ambos (o no usar initramfs, ver 12.4).
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>echo <span style="color:#e6db74">&#39;sys-kernel/installkernel dracut&#39;</span> &gt;&gt; /etc/portage/package.use/installkernel
+</span></span><span style="display:flex;"><span>emerge --oneshot sys-kernel/dracut sys-kernel/installkernel
+</span></span></code></pre></div></li>
+</ul>
+<h3 id="1513-re-ejecutar-solo-el-despliegue-del-kernel">15.13 Re-ejecutar solo el despliegue del kernel</h3>
+<ul>
+<li><strong>Síntoma:</strong> no querer recompilar todo el kernel tras arreglar <code>installkernel</code>.</li>
+<li><strong>Solución:</strong>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>emerge --config <span style="color:#e6db74">&#39;=sys-kernel/gentoo-kernel-bin-6.18.65:6.18.65&#39;</span>
+</span></span></code></pre></div></li>
+</ul>
+<h3 id="1514-tiempo-de-compilación-del-kernel-55-min">15.14 Tiempo de compilación del kernel (~55 min)</h3>
+<ul>
+<li><strong>Síntoma:</strong> build largo con <code>-j2</code>.</li>
+<li><strong>Causa:</strong> 2 núcleos sin HT; <code>-O0</code>/<code>-O1</code> lo acortan a costa de rendimiento.</li>
+<li><strong>Solución:</strong> usar <code>MAKEOPTS=&quot;-j2&quot;</code> y, si se necesita, <code>-O1</code>; <code>keepwork noclean</code>
+solo para depurar fallos (consume disco).</li>
+</ul>
+<h3 id="1515-vdb-contaminado-con-paquetes-x32">15.15 VDB contaminado con paquetes x32</h3>
+<ul>
+<li><strong>Síntoma:</strong> Portage creía instalados ~23 paquetes inexistentes/incompatibles;
+faltaban <code>libevent</code>, <code>libpng</code>, <code>freetype</code>, <code>libsodium</code>, <code>dracut</code>, etc.</li>
+<li><strong>Causa:</strong> el stage3 i686 se extrajo sobre una instalación x32 <strong>sin formatear</strong>.</li>
+<li><strong>Detección:</strong>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>grep -rl gnux32 /var/db/pkg/*/*/CHOST
+</span></span></code></pre></div></li>
+<li><strong>Solución:</strong> reinstalarlos como i686 (salvataje) o, mejor, <strong>formatear y reinstalar</strong>.</li>
+</ul>
+<h3 id="1516-hace-falta-initramfs">15.16 ¿Hace falta initramfs?</h3>
+<ul>
+<li><strong>Síntoma:</strong> duda sobre si el sistema arrancaría sin initramfs.</li>
+<li><strong>Causa:</strong> kernel con <code>SATA_AHCI=y</code>, <code>EXT4_FS=y</code>, etc. y raíz ext4 directa.</li>
+<li><strong>Solución:</strong> <strong>no es obligatorio</strong> en este equipo (ver 12.4).</li>
+</ul>
+<h3 id="1517-causa-raíz-de-todo-partición-no-formateada">15.17 Causa raíz de todo: partición no formateada</h3>
+<ul>
+<li><strong>Síntoma:</strong> cúmulo de errores aparentemente inconexos.</li>
+<li><strong>Causa:</strong> no se hizo <code>mkfs.ext4</code> en <code>/dev/sdb2</code> antes de extraer el stage3 i686.</li>
+<li><strong>Solución:</strong> formatear y reinstalar limpio (sección 1 y 16).</li>
+</ul>
+<h3 id="resumen-rápido">Resumen rápido</h3>
+<table>
+	<thead>
+			<tr>
+					<th>Error</th>
+					<th>Causa</th>
+					<th>Solución</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td><code>emerge-webrsync</code> no sincroniza</td>
+					<td>timestamp igual al snapshot</td>
+					<td><code>rm timestamp.x</code> y reintentar</td>
+			</tr>
+			<tr>
+					<td><code>elfutils</code> masked / <code>~x86</code></td>
+					<td>versión válida en testing</td>
+					<td><code>package.accept_keywords</code> con <code>~x86</code></td>
+			</tr>
+			<tr>
+					<td>Error ABI <code>virtual/libelf[...]</code></td>
+					<td>dependencia ABI obsoleta en VDB</td>
+					<td><code>emerge --oneshot virtual/libelf</code></td>
+			</tr>
+			<tr>
+					<td><code>bc: command not found</code></td>
+					<td>falta <code>sys-devel/bc</code></td>
+					<td><code>emerge sys-devel/bc</code></td>
+			</tr>
+			<tr>
+					<td><code>cpio: command not found</code></td>
+					<td>falta <code>app-arch/cpio</code></td>
+					<td><code>emerge app-arch/cpio</code></td>
+			</tr>
+			<tr>
+					<td><code>No space left on device</code></td>
+					<td>disco lleno</td>
+					<td>limpiar <code>/var/tmp/portage</code>, <code>/var/cache/distfiles</code>; usar savedconfig</td>
+			</tr>
+			<tr>
+					<td><code>installkernel: command not found</code></td>
+					<td>paquete en VDB sin archivos (x32)</td>
+					<td>reinstalar <code>sys-kernel/installkernel</code></td>
+			</tr>
+			<tr>
+					<td>Sin initramfs</td>
+					<td><code>installkernel</code> sin USE <code>dracut</code> / <code>dracut</code> roto</td>
+					<td>habilitar <code>dracut</code> y reinstalar ambos</td>
+			</tr>
+			<tr>
+					<td>VDB con paquetes x32</td>
+					<td>stage3 extraído sin formatear</td>
+					<td><strong>formatear y reinstalar limpio</strong></td>
+			</tr>
+	</tbody>
+</table>
+<hr>
+<h2 id="16-recomendación-final">16. Recomendación final</h2>
+<p>Dado que la raíz quedó mezclada (x32 + i686), lo más seguro es:</p>
+<ol>
+<li>Respaldar <code>/etc/portage</code>, <code>/etc/fstab</code>, <code>world</code>, savedconfig.</li>
+<li><strong>Formatear</strong> <code>/dev/sdb2</code> y <code>/dev/sdb1</code>.</li>
+<li>Re-extraer el stage3 i686 limpio.</li>
+<li>Restaurar configs y repetir los pasos 4–13 de esta guía.</li>
+</ol>
+<p>Así se evita volver a tener paquetes &ldquo;fantasma&rdquo; que Portage cree instalados.</p>
+<hr>
+<h2 id="17-verificación-de-que-todo-salió-bien">17. Verificación de que todo salió bien</h2>
+<p>Estos son los chequeos que usé para confirmar el estado (dentro del chroot).</p>
+<h3 id="171-arquitectura-correcta-i686-no-x32amd64">17.1 Arquitectura correcta (i686, no x32/amd64)</h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>file /bin/bash
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># -&gt; ELF 32-bit LSB ... Intel i386   (debe decir 32-bit)</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># No deben quedar restos x32 en el VDB (salida vacía = bien)</span>
+</span></span><span style="display:flex;"><span>grep -rl gnux32 /var/db/pkg/*/*/CHOST
+</span></span></code></pre></div><h3 id="172-kernel-initramfs-y-módulos">17.2 Kernel, initramfs y módulos</h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>ls -lh /boot
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># Esperado: vmlinuz-6.18.65-gentoo-dist-bin</span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e">#           initramfs-6.18.65-gentoo-dist-bin.img</span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e">#           System.map-...  config-...  amd-uc.img</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>ls /lib/modules/
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># Esperado: 6.18.65-gentoo-dist-bin</span>
+</span></span></code></pre></div><h3 id="173-hooks-de-installkerneldracut">17.3 Hooks de installkernel/dracut</h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>ls /usr/lib/kernel/install.d/
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># Debe aparecer 52-dracut.install  (sin esto no hay initramfs)</span>
+</span></span></code></pre></div><h3 id="174-firmware-y-microcódigo-presentes">17.4 Firmware y microcódigo presentes</h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>ls /lib/firmware/rtlwifi/
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># rtl8723befw.bin  rtl8723befw_36.bin</span>
+</span></span><span style="display:flex;"><span>ls /lib/firmware/rtl_bt/
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># rtl8723b_fw.bin  rtl8723b_config.bin</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>ls /lib/firmware/intel-ucode/ | head
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># Debe haber archivos de microcódigo Intel</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># Confirmar que el microcódigo quedó dentro del initramfs</span>
+</span></span><span style="display:flex;"><span>lsinitrd /boot/initramfs-*.img | grep -i microcode
+</span></span></code></pre></div><h3 id="175-herramientas-que-antes-faltaban">17.5 Herramientas que antes faltaban</h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>command -v bc cpio
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># Debe imprimir /usr/bin/bc y /bin/cpio (o /usr/bin/cpio)</span>
+</span></span></code></pre></div><h3 id="176-paquetes-clave-registrados">17.6 Paquetes clave registrados</h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>ls -d /var/db/pkg/sys-kernel/* /var/db/pkg/sys-firmware/*
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># gentoo-kernel-bin  dracut  installkernel  linux-firmware  linux-headers</span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># intel-microcode</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>qlist -Iv freetype libpng dracut installkernel
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># Todos deben figurar como i686-pc-linux-gnu</span>
+</span></span></code></pre></div><h3 id="177-sin-configuración-pendiente-de-fusionar">17.7 Sin configuración pendiente de fusionar</h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>find /etc/portage -name <span style="color:#e6db74">&#39;._cfg*&#39;</span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># Salida vacía = no quedan cambios de --autounmask por aplicar</span>
+</span></span><span style="display:flex;"><span>dispatch-conf     <span style="color:#75715e"># o etc-update, si apareciera algo</span>
+</span></span></code></pre></div><h3 id="178-sistema-consistente-y-sin-updates-pendientes">17.8 Sistema consistente y sin updates pendientes</h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>emerge -p @world
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># &#34;Nothing to merge&#34; / no debería querer recompilar por deps raras</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>emerge -p --depclean | head
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># revisar que no proponga borrar algo necesario</span>
+</span></span></code></pre></div><h3 id="179-fstab-coincide-con-los-discos-reales">17.9 fstab coincide con los discos reales</h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>blkid
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># Comparar los UUID con /etc/fstab (raíz, /boot, swap)</span>
+</span></span></code></pre></div><h3 id="1710-bootloader-apunta-al-kernelinitramfs">17.10 Bootloader apunta al kernel/initramfs</h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>grep -E <span style="color:#e6db74">&#39;linux|initrd|root=&#39;</span> /boot/grub/grub.cfg
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># Debe listar vmlinuz-6.18.65-gentoo-dist-bin y su initramfs</span>
+</span></span></code></pre></div><h3 id="1711-después-del-primer-arranque-real">17.11 Después del primer arranque real</h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-sh" data-lang="sh"><span style="display:flex;"><span>uname -a                       <span style="color:#75715e"># debe decir i686 GNU/Linux</span>
+</span></span><span style="display:flex;"><span>dmesg | grep -i -E <span style="color:#e6db74">&#39;microcode|i915|rtl8723&#39;</span>
+</span></span><span style="display:flex;"><span>ip a                           <span style="color:#75715e"># ver interfaces (eth/wlan)</span>
+</span></span><span style="display:flex;"><span>rfkill list                    <span style="color:#75715e"># estado de WiFi/Bluetooth</span>
+</span></span><span style="display:flex;"><span>lspci -k                       <span style="color:#75715e"># drivers cargados (i915, r8169, rtl8723be)</span>
+</span></span><span style="display:flex;"><span>rc-service --list              <span style="color:#75715e"># servicios OpenRC disponibles</span>
+</span></span></code></pre></div><h3 id="resumen-de-chequeos-críticos">Resumen de chequeos críticos</h3>
+<table>
+	<thead>
+			<tr>
+					<th>Qué verificar</th>
+					<th>Comando</th>
+					<th>Resultado esperado</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td>Es 32 bits</td>
+					<td><code>file /bin/bash</code></td>
+					<td><code>ELF 32-bit ... i386</code></td>
+			</tr>
+			<tr>
+					<td>Sin fantasmas x32</td>
+					<td><code>grep -rl gnux32 /var/db/pkg/*/*/CHOST</code></td>
+					<td>vacío</td>
+			</tr>
+			<tr>
+					<td>Initramfs existe</td>
+					<td><code>ls -lh /boot/initramfs-*.img</code></td>
+					<td>archivo presente</td>
+			</tr>
+			<tr>
+					<td>Hook dracut</td>
+					<td><code>ls /usr/lib/kernel/install.d/52-dracut.install</code></td>
+					<td>existe</td>
+			</tr>
+			<tr>
+					<td>Firmware WiFi/BT</td>
+					<td><code>ls /lib/firmware/rtlwifi/rtl8723befw*.bin</code></td>
+					<td>presentes</td>
+			</tr>
+			<tr>
+					<td>Microcódigo en initramfs</td>
+					<td><code>lsinitrd /boot/initramfs-*.img | grep -i microcode</code></td>
+					<td>lista archivos</td>
+			</tr>
+			<tr>
+					<td>bc/cpio</td>
+					<td><code>command -v bc cpio</code></td>
+					<td>rutas impresas</td>
+			</tr>
+			<tr>
+					<td>Config al día</td>
+					<td><code>find /etc/portage -name '._cfg*'</code></td>
+					<td>vacío</td>
+			</tr>
+			<tr>
+					<td>UUIDs</td>
+					<td><code>blkid</code> vs <code>/etc/fstab</code></td>
+					<td>coinciden</td>
+			</tr>
+	</tbody>
+</table>
+
+  </div>
+  <section class="comments" aria-label="Comentarios">
+  <h2>Comentarios</h2>
+  <script src="https://giscus.app/client.js"
+    data-repo="imlauera/giscus"
+    data-repo-id="R_kgDOV5a80w"
+    data-category="General"
+    data-category-id="DIC_kwDOV5a8084DL1K7"
+    data-mapping="pathname"
+    data-strict="0"
+    data-reactions-enabled="1"
+    data-emit-metadata="0"
+    data-input-position="bottom"
+    data-theme="preferred_color_scheme"
+    data-lang="es"
+    crossorigin="anonymous"
+    async>
+  </script>
+</section>
+</article>
+
+  </main>
+  <footer class="site-footer">
+  <a href="/acerca/">acerca</a> · <a href="/servicios/">servicios</a> ·
+  <a href="/index.xml">rss</a> · 
+  <a href="https://github.com/imlauera/">github</a>
+</footer>
+
+  
+  <script src="/js/tts-reader.js" defer></script>
+  
+  
+</body>
+</html>
