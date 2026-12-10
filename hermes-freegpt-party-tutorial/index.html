@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Hermes Agent &#43; freegpt.party (Qwen3.8 Flash) gratis en Arch Linux · Imlauer</title>
+  <meta name="description" content="imlauerandres [at] gmail.com">
+  <link rel="canonical" href="https://imlauera.github.io/hermes-freegpt-party-tutorial/">
+  <link rel="alternate" type="application/rss+xml" href="https://imlauera.github.io/index.xml" title="Imlauer">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="site-header">
+  <a class="site-title" href="/">Imlauer</a>
+</header>
+
+  <main>
+    
+<article class="post">
+  <h1>Hermes Agent &#43; freegpt.party (Qwen3.8 Flash) gratis en Arch Linux</h1>
+  <p class="meta">
+    <time datetime="2026-12-10">2026-12-10</time>
+    <span class="tags"> · <a href="/tags/hermes/">hermes</a>, <a href="/tags/freegpt/">freegpt</a>, <a href="/tags/qwen/">qwen</a>, <a href="/tags/ai/">ai</a>, <a href="/tags/arch/">arch</a></span>
+  </p>
+  
+  
+    
+    
+      
+        
+      
+    
+  
+  
+  
+  
+    
+      
+    
+  
+  
+  
+  
+    
+  
+  
+  
+  
+  
+  
+  <section class="tts-reader" data-tts-reader>
+  <p class="audio-label">Leer en voz alta (navegador)</p>
+  <div class="tts-controls">
+    <button type="button" data-tts-play>Leer</button>
+    <button type="button" data-tts-pause disabled>Pausar</button>
+    <button type="button" data-tts-stop disabled>Detener</button>
+    <label class="tts-rate">Velocidad
+      <input type="range" min="0.75" max="2" step="0.05" value="1" data-tts-rate>
+      <span data-tts-rate-value>1.00x</span>
+    </label>
+    <label class="tts-voice">Voz
+      <select data-tts-voice></select>
+    </label>
+  </div>
+  <p class="audio-meta" data-tts-status>Listo para leer.</p>
+  <p class="audio-meta">Usa la voz del navegador (Web Speech API). Para descargar MP3, usá el reproductor/descarga cuando esté disponible.</p>
+</section>
+
+  <div class="content">
+    <p>Solo comandos. Orden: proxy primero, Hermes después. Todo sin sudo.</p>
+<hr>
+<h2 id="1-qué-es-freegptparty">1. Qué es freegpt.party</h2>
+<p>Es una interfaz web estática que habla con <code>https://llm.tinygrad.win</code>, un endpoint OpenAI-compatible. El servidor rechaza (403) los pedidos que no parezcan de un navegador real: exige <code>Origin</code>, <code>Referer</code>, <code>Sec-Fetch-*</code> y un User-Agent de Chrome.</p>
+<p>El token que usa la página es público pero compartido, y admite <strong>una sola concurrencia</strong>. Si hay otro usuario usándolo, respondé <code>429 concurrency_limit_exceeded</code>. Por eso el proxy reintenta y serializa los pedidos.</p>
+<p>Modelo disponible: <code>qwen/Qwen3.8-Flash-Next</code> (razonamiento; soporta <code>tool_calls</code>).</p>
+<hr>
+<h2 id="2-proxy-local">2. Proxy local</h2>
+<p>Crea el proxy en <code>~/freegpt-proxy</code>. No tiene dependencias: solo Node.</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>mkdir -p ~/freegpt-proxy
+</span></span><span style="display:flex;"><span>cd ~/freegpt-proxy
+</span></span></code></pre></div><p><code>package.json</code>:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>cat &gt; package.json <span style="color:#e6db74">&lt;&lt;&#39;EOF&#39;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">{
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  &#34;name&#34;: &#34;freegpt-party-proxy&#34;,
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  &#34;version&#34;: &#34;1.0.0&#34;,
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  &#34;description&#34;: &#34;Local OpenAI-compatible proxy backed by the freegpt.party web configuration&#34;,
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  &#34;main&#34;: &#34;server.js&#34;,
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  &#34;bin&#34;: {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    &#34;freegpt-party-proxy&#34;: &#34;./server.js&#34;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  },
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  &#34;scripts&#34;: {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    &#34;start&#34;: &#34;node server.js&#34;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  },
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  &#34;engines&#34;: {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    &#34;node&#34;: &#34;&gt;=18.0.0&#34;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  },
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  &#34;license&#34;: &#34;MIT&#34;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">}
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">EOF</span>
+</span></span></code></pre></div><p><code>server.js</code>:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>cat &gt; server.js <span style="color:#e6db74">&lt;&lt;&#39;EOF&#39;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">#!/usr/bin/env node
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">&#39;use strict&#39;;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">const http = require(&#39;http&#39;);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">const https = require(&#39;https&#39;);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">const { URL } = require(&#39;url&#39;);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">const HOST = process.env.FREEGPT_HOST || &#39;127.0.0.1&#39;;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">const PORT = Number(process.env.FREEGPT_PORT || 9655);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">const SITE = process.env.FREEGPT_SITE || &#39;https://freegpt.party/&#39;;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">const MAX_ATTEMPTS = Number(process.env.FREEGPT_MAX_ATTEMPTS || 8);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">let upstreamBase = (process.env.FREEGPT_UPSTREAM || &#39;&#39;).replace(/\/+$/, &#39;&#39;);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">let token = process.env.FREEGPT_API_KEY || &#39;&#39;;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">let model = process.env.FREEGPT_MODEL || &#39;&#39;;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">let ready = false;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">let lastError = &#39;&#39;;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">const CHROME_UA = &#39;Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36&#39;;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">function log(...args) {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  console.error(new Date().toISOString(), ...args);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">}
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">function browserHeaders(extra = {}) {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  const h = {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    &#39;User-Agent&#39;: CHROME_UA,
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    &#39;Accept&#39;: &#39;application/json, text/plain, */*&#39;,
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    &#39;Accept-Language&#39;: &#39;en-US,en;q=0.9&#39;,
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    &#39;sec-ch-ua&#39;: &#39;&#34;Chromium&#34;;v=&#34;158&#34;, &#34;Not?A_Brand&#34;;v=&#34;24&#34;&#39;,
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    &#39;sec-ch-ua-mobile&#39;: &#39;?0&#39;,
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    &#39;sec-ch-ua-platform&#39;: &#39;&#34;Linux&#34;&#39;,
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    &#39;Sec-Fetch-Dest&#39;: &#39;empty&#39;,
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    &#39;Sec-Fetch-Mode&#39;: &#39;cors&#39;,
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    &#39;Sec-Fetch-Site&#39;: &#39;cross-site&#39;,
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    &#39;Origin&#39;: &#39;https://freegpt.party&#39;,
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    &#39;Referer&#39;: &#39;https://freegpt.party/&#39;,
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    &#39;Accept-Encoding&#39;: &#39;identity&#39;,
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  };
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  if (token) h.Authorization = &#39;Bearer &#39; + token;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  return Object.assign(h, extra);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">}
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">function getText(url, headers = {}) {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  return new Promise((resolve, reject) =&gt; {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    const u = new URL(url);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    const lib = u.protocol === &#39;http:&#39; ? http : https;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    const req = lib.get({
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      hostname: u.hostname,
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      port: u.port,
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      path: u.pathname + u.search,
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      headers,
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    }, (res) =&gt; {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      let body = &#39;&#39;;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      res.setEncoding(&#39;utf8&#39;);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      res.on(&#39;data&#39;, (c) =&gt; body += c);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      res.on(&#39;end&#39;, () =&gt; resolve({ status: res.statusCode, headers: res.headers, body }));
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    });
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    req.on(&#39;error&#39;, reject);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    req.setTimeout(30000, () =&gt; req.destroy(new Error(&#39;timeout&#39;)));
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  });
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">}
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">async function discover() {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  if (upstreamBase &amp;&amp; token) {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    log(&#39;using upstream/token from environment&#39;);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    return;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  }
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  const r = await getText(SITE, browserHeaders({ &#39;Accept&#39;: &#39;text/html,application/xhtml+xml&#39; }));
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  if (r.status !== 200) throw new Error(`freegpt.party returned HTTP ${r.status}`);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  const m = r.body.match(/#server=([^&amp;&#39;\s]+)&amp;model=([^&amp;&#39;\s]*)&amp;api_key=([^&amp;&#39;\s]*)/);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  if (!m) throw new Error(&#39;could not find server/api_key in freegpt.party page&#39;);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  if (!upstreamBase) upstreamBase = decodeURIComponent(m[1]).replace(/\/+$/, &#39;&#39;);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  if (!model) model = decodeURIComponent(m[2] || &#39;&#39;);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  if (!token) token = decodeURIComponent(m[3] || &#39;&#39;);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  log(&#39;discovered upstream:&#39;, upstreamBase, &#39;model:&#39;, model || &#39;(auto)&#39;, &#39;token:&#39;, token ? token.slice(0, 22) + &#39;…&#39; : &#39;(none)&#39;);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">}
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">function startRequest(method, path, body) {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  return new Promise((resolve, reject) =&gt; {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    const u = new URL(upstreamBase + path);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    const lib = u.protocol === &#39;http:&#39; ? http : https;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    const headers = browserHeaders({});
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    if (body != null) {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      headers[&#39;Content-Type&#39;] = &#39;application/json&#39;;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      headers[&#39;Content-Length&#39;] = Buffer.byteLength(body);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    }
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    const req = lib.request({
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      hostname: u.hostname,
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      port: u.port,
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      path: u.pathname + u.search,
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      method,
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      headers,
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    }, (res) =&gt; resolve({ res, req }));
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    req.on(&#39;error&#39;, reject);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    req.setTimeout(600000, () =&gt; req.destroy(new Error(&#39;upstream timeout&#39;)));
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    if (body != null) req.write(body);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    req.end();
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  });
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">}
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">function sleep(ms) { return new Promise((r) =&gt; setTimeout(r, ms)); }
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">function readBody(res) {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  return new Promise((resolve, reject) =&gt; {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    let body = &#39;&#39;;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    res.setEncoding(&#39;utf8&#39;);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    res.on(&#39;data&#39;, (c) =&gt; body += c);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    res.on(&#39;end&#39;, () =&gt; resolve(body));
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    res.on(&#39;error&#39;, reject);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  });
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">}
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">async function requestWithRetry(method, path, body, wantStream) {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  for (let attempt = 1; attempt &lt;= MAX_ATTEMPTS; attempt++) {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    let started;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    try {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      started = await startRequest(method, path, body);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    } catch (e) {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      lastError = e.message;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      log(`attempt ${attempt}/${MAX_ATTEMPTS} ${method} ${path} network error: ${e.message}`);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      if (attempt === MAX_ATTEMPTS) throw e;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      await sleep(Math.min(30000, 2000 * attempt));
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      continue;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    }
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    const { res } = started;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    const status = res.statusCode || 0;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    if (status === 200) {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      lastError = &#39;&#39;;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      if (wantStream) return { status, headers: res.headers, res };
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      const okBody = await readBody(res).catch(() =&gt; &#39;&#39;);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      return { status, headers: res.headers, body: okBody };
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    }
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    const text = await readBody(res).catch(() =&gt; &#39;&#39;);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    lastError = `HTTP ${status}: ${text.slice(0, 300)}`;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    const retryable = status === 429 || status === 409 || status &gt;= 500;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    if (!retryable || attempt === MAX_ATTEMPTS) {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      return { status, headers: res.headers, body: text };
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    }
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    const retryAfter = Number(res.headers[&#39;retry-after&#39;]);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    const delay = Number.isFinite(retryAfter) &amp;&amp; retryAfter &gt; 0
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      ? retryAfter * 1000
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      : Math.min(45000, 3000 * attempt);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    log(`attempt ${attempt}/${MAX_ATTEMPTS} ${method} ${path} -&gt; HTTP ${status}; retrying in ${Math.round(delay / 1000)}s`);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    await sleep(delay);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  }
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  throw new Error(lastError || &#39;request failed&#39;);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">}
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">let queue = Promise.resolve();
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">function withLock(fn) {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  const run = queue.then(fn, fn);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  queue = run.catch(() =&gt; {});
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  return run;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">}
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">function sendJson(res, status, body, contentType) {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  res.writeHead(status, {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    &#39;Content-Type&#39;: contentType || &#39;application/json&#39;,
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    &#39;Content-Length&#39;: Buffer.byteLength(body || &#39;&#39;),
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    &#39;Access-Control-Allow-Origin&#39;: &#39;*&#39;,
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  });
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  res.end(body || &#39;&#39;);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">}
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">async function ensureModel() {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  if (model) return;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  const r = await withLock(() =&gt; requestWithRetry(&#39;GET&#39;, &#39;/v1/models&#39;, null, false));
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  if (r.status !== 200) throw new Error(`models request failed: ${r.body || r.status}`);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  const data = JSON.parse(r.body);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  const first = data &amp;&amp; data.data &amp;&amp; data.data[0] &amp;&amp; data.data[0].id;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  if (!first) throw new Error(&#39;no models returned by upstream&#39;);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  model = first;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  log(&#39;auto-selected model:&#39;, model);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">}
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">const server = http.createServer(async (req, res) =&gt; {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  const url = new URL(req.url, `http://${req.headers.host || &#39;localhost&#39;}`);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  const path = url.pathname;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  if (req.method === &#39;OPTIONS&#39;) {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    res.writeHead(204, {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      &#39;Access-Control-Allow-Origin&#39;: &#39;*&#39;,
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      &#39;Access-Control-Allow-Methods&#39;: &#39;GET, POST, OPTIONS&#39;,
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      &#39;Access-Control-Allow-Headers&#39;: &#39;Content-Type, Authorization&#39;,
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    });
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    return res.end();
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  }
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  if (req.method === &#39;GET&#39; &amp;&amp; (path === &#39;/readyz&#39; || path === &#39;/health&#39;)) {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    return sendJson(res, 200, JSON.stringify({
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      ready,
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      upstream: upstreamBase,
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      model,
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      token: token ? token.slice(0, 18) + &#39;…&#39; : &#39;&#39;,
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      last_error: lastError || null,
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    }));
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  }
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  if (req.method === &#39;GET&#39; &amp;&amp; (path === &#39;/v1/models&#39; || path === &#39;/models&#39;)) {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    try {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      const r = await withLock(() =&gt; requestWithRetry(&#39;GET&#39;, &#39;/v1/models&#39;, null, false));
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      if (r.status !== 200) return sendJson(res, r.status, r.body);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      const data = JSON.parse(r.body);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      if (data &amp;&amp; Array.isArray(data.data) &amp;&amp; !model &amp;&amp; data.data[0]) model = data.data[0].id;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      return sendJson(res, 200, r.body);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    } catch (e) {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      return sendJson(res, 502, JSON.stringify({ error: { message: e.message, type: &#39;proxy_error&#39; } }));
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    }
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  }
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  if (req.method === &#39;POST&#39; &amp;&amp; (path === &#39;/v1/chat/completions&#39; || path === &#39;/chat/completions&#39;)) {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    let body = &#39;&#39;;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    try {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      for await (const chunk of req) body += chunk;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    } catch (e) {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      return sendJson(res, 400, JSON.stringify({ error: { message: &#39;failed to read request body&#39; } }));
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    }
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    let payload;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    try { payload = JSON.parse(body); } catch (e) {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      return sendJson(res, 400, JSON.stringify({ error: { message: &#39;invalid JSON body&#39;, type: &#39;invalid_request_error&#39; } }));
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    }
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    if (!payload.model &amp;&amp; model) payload.model = model;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    if (!payload.model) {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      try { await ensureModel(); } catch (e) { /* fall through */ }
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      payload.model = model;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    }
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    if (!payload.model) {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      return sendJson(res, 400, JSON.stringify({ error: { message: &#39;no model available&#39;, type: &#39;invalid_request_error&#39; } }));
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    }
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    if (payload.stream_options) delete payload.stream_options;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    const wantStream = payload.stream === true;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    const upstreamBody = JSON.stringify(payload);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    try {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      await withLock(async () =&gt; {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">        const r = await requestWithRetry(&#39;POST&#39;, &#39;/v1/chat/completions&#39;, upstreamBody, wantStream);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">        if (r.status !== 200 || !wantStream) {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">          return sendJson(res, r.status, r.body || &#39;&#39;, r.headers &amp;&amp; r.headers[&#39;content-type&#39;]);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">        }
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">        res.writeHead(200, {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">          &#39;Content-Type&#39;: r.headers[&#39;content-type&#39;] || &#39;text/event-stream; charset=utf-8&#39;,
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">          &#39;Cache-Control&#39;: &#39;no-cache&#39;,
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">          &#39;Connection&#39;: &#39;keep-alive&#39;,
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">          &#39;Access-Control-Allow-Origin&#39;: &#39;*&#39;,
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">        });
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">        await new Promise((resolve) =&gt; {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">          r.res.pipe(res);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">          r.res.on(&#39;end&#39;, resolve);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">          r.res.on(&#39;error&#39;, resolve);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">          res.on(&#39;close&#39;, () =&gt; { try { r.res.destroy(); } catch {} resolve(); });
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">        });
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      });
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    } catch (e) {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      lastError = e.message;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      if (!res.headersSent) {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">        sendJson(res, 502, JSON.stringify({ error: { message: e.message, type: &#39;proxy_error&#39; } }));
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      } else {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">        try { res.end(); } catch {}
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      }
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    }
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    return;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  }
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  sendJson(res, 404, JSON.stringify({ error: { message: &#39;not found&#39;, type: &#39;invalid_request_error&#39; } }));
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">});
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">(async () =&gt; {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  try {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    await discover();
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    await ensureModel();
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    ready = true;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    server.listen(PORT, HOST, () =&gt; {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      log(`freegpt proxy listening on http://${HOST}:${PORT}/v1 (model: ${model})`);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    });
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  } catch (e) {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    ready = false;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    lastError = e.message;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    log(&#39;startup failed:&#39;, e.message);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    process.exit(1);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  }
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">})();
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">process.on(&#39;SIGINT&#39;, () =&gt; { log(&#39;shutting down&#39;); process.exit(0); });
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">process.on(&#39;SIGTERM&#39;, () =&gt; { log(&#39;shutting down&#39;); process.exit(0); });
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">EOF</span>
+</span></span></code></pre></div><p>Arrancar en primer plano (dejar la terminal abierta):</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>npm start
+</span></span></code></pre></div><p>O en segundo plano:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>setsid nohup node server.js &gt;/tmp/freegpt-proxy.log 2&gt;&amp;<span style="color:#ae81ff">1</span> &amp;
+</span></span></code></pre></div><p>Smoke test (puede tardar si el token está ocupado):</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>curl -s http://127.0.0.1:9655/readyz | jq
+</span></span><span style="display:flex;"><span>curl -s http://127.0.0.1:9655/v1/models | jq -r <span style="color:#e6db74">&#39;.data[].id&#39;</span>
+</span></span></code></pre></div><p>Esperado:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-json" data-lang="json"><span style="display:flex;"><span>{<span style="color:#f92672">&#34;ready&#34;</span>:<span style="color:#66d9ef">true</span>,<span style="color:#f92672">&#34;upstream&#34;</span>:<span style="color:#e6db74">&#34;https://llm.tinygrad.win&#34;</span>,<span style="color:#f92672">&#34;model&#34;</span>:<span style="color:#e6db74">&#34;qwen/Qwen3.8-Flash-Next&#34;</span>,<span style="color:#f92672">&#34;token&#34;</span>:<span style="color:#e6db74">&#34;tr-freegpt-party-c…&#34;</span>,<span style="color:#f92672">&#34;last_error&#34;</span>:<span style="color:#66d9ef">null</span>}
+</span></span></code></pre></div><div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-text" data-lang="text"><span style="display:flex;"><span>qwen/Qwen3.8-Flash-Next
+</span></span></code></pre></div><p>Pedido de prueba:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>curl -sS http://127.0.0.1:9655/v1/chat/completions <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  -H <span style="color:#e6db74">&#39;Content-Type: application/json&#39;</span> <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  -H <span style="color:#e6db74">&#39;Authorization: Bearer local&#39;</span> <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  -d <span style="color:#e6db74">&#39;{&#34;model&#34;:&#34;qwen/Qwen3.8-Flash-Next&#34;,&#34;messages&#34;:[{&#34;role&#34;:&#34;user&#34;,&#34;content&#34;:&#34;Responde solo: OK&#34;}],&#34;max_tokens&#34;:200}&#39;</span> <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  | jq -r <span style="color:#e6db74">&#39;.choices[0].message.content&#39;</span>
+</span></span></code></pre></div><h3 id="token-propio-opcional">Token propio (opcional)</h3>
+<p>El token público se comparte con todos los que abren la página, de ahí los <code>429</code>. Con una cuenta propia desaparece la mayor parte de la espera:</p>
+<ol>
+<li>Entrar a <code>https://llm.tinygrad.win/auth/github</code> y autorizar con GitHub.</li>
+<li>Copiar el token que devuelve.</li>
+<li>Arrancar el proxy con ese token:</li>
+</ol>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>FREEGPT_API_KEY<span style="color:#f92672">=</span><span style="color:#e6db74">&#39;tr-...&#39;</span> npm start
+</span></span></code></pre></div><p>El proxy descubre solo el upstream y el modelo desde <code>https://freegpt.party/</code>. También se pueden fijar a mano:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>FREEGPT_UPSTREAM<span style="color:#f92672">=</span><span style="color:#e6db74">&#39;https://llm.tinygrad.win&#39;</span> <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>FREEGPT_MODEL<span style="color:#f92672">=</span><span style="color:#e6db74">&#39;qwen/Qwen3.8-Flash-Next&#39;</span> <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>FREEGPT_API_KEY<span style="color:#f92672">=</span><span style="color:#e6db74">&#39;tr-...&#39;</span> <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>npm start
+</span></span></code></pre></div><hr>
+<h2 id="3-instalar-hermes">3. Instalar Hermes</h2>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>curl -fsSL https://hermes-agent.nousresearch.com/install.sh -o /tmp/hermes-install.sh
+</span></span><span style="display:flex;"><span>less /tmp/hermes-install.sh
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>bash /tmp/hermes-install.sh <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  --skip-setup <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  --skip-browser <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  --skip-computer-use <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  --non-interactive
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>hermes --version
+</span></span></code></pre></div><p>Actualizar:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>hermes update --check
+</span></span><span style="display:flex;"><span>hermes update
+</span></span></code></pre></div><hr>
+<h2 id="4-path">4. PATH</h2>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span><span style="color:#75715e"># Bash/Zsh</span>
+</span></span><span style="display:flex;"><span>export PATH<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;</span>$HOME<span style="color:#e6db74">/.local/bin:</span>$PATH<span style="color:#e6db74">&#34;</span>
+</span></span></code></pre></div><div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-fish" data-lang="fish"><span style="display:flex;"><span><span style="color:#75715e"># Fish
+</span></span></span><span style="display:flex;"><span>fish_add_path <span style="color:#e6db74">&#34;</span>$HOME<span style="color:#e6db74">/.local/bin&#34;</span>
+</span></span></code></pre></div><div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>command -v hermes
+</span></span><span style="display:flex;"><span>hermes --version
+</span></span></code></pre></div><hr>
+<h2 id="5-perfil-aislado">5. Perfil aislado</h2>
+<p>Así el proxy no contamina tu perfil habitual ni tus otras cuentas.</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>hermes profile create freegpt-web
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>mkdir -p ~/.hermes/profiles/freegpt-web
+</span></span><span style="display:flex;"><span>grep -q <span style="color:#e6db74">&#39;^HERMES_MODEL_API_KEY=&#39;</span> ~/.hermes/profiles/freegpt-web/.env 2&gt;/dev/null <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  <span style="color:#f92672">||</span> echo <span style="color:#e6db74">&#39;HERMES_MODEL_API_KEY=local&#39;</span> &gt;&gt; ~/.hermes/profiles/freegpt-web/.env
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>hermes -p freegpt-web config set model.provider custom
+</span></span><span style="display:flex;"><span>hermes -p freegpt-web config set model.default qwen/Qwen3.8-Flash-Next
+</span></span><span style="display:flex;"><span>hermes -p freegpt-web config set model.base_url http://127.0.0.1:9655/v1
+</span></span><span style="display:flex;"><span>hermes -p freegpt-web config set model.api_key <span style="color:#e6db74">&#39;${HERMES_MODEL_API_KEY}&#39;</span>
+</span></span><span style="display:flex;"><span>hermes -p freegpt-web config set model.api_mode chat_completions
+</span></span></code></pre></div><p>Verificar:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>hermes -p freegpt-web config get model
+</span></span><span style="display:flex;"><span>hermes -p freegpt-web config path
+</span></span></code></pre></div><p>Alias:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>cat &gt; ~/.local/bin/freegpt-web <span style="color:#e6db74">&lt;&lt;&#39;EOF&#39;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">#!/bin/sh
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">exec hermes -p freegpt-web &#34;$@&#34;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">EOF</span>
+</span></span><span style="display:flex;"><span>chmod +x ~/.local/bin/freegpt-web
+</span></span></code></pre></div><hr>
+<h2 id="6-diagnóstico">6. Diagnóstico</h2>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>hermes -p freegpt-web config check
+</span></span><span style="display:flex;"><span>hermes -p freegpt-web doctor
+</span></span></code></pre></div><p>Avisos de otros providers, navegador o dependencias opcionales: ignorar.</p>
+<hr>
+<h2 id="7-yolo-permanente-sin-aprobaciones">7. YOLO permanente (sin aprobaciones)</h2>
+<p><code>approvals.mode: off</code> es el equivalente permanente de <code>--yolo</code>: Hermes ejecuta cualquier comando sin preguntar. Se puede poner solo en el perfil o en toda la configuración:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>hermes -p freegpt-web config set approvals.mode off
+</span></span><span style="display:flex;"><span>hermes config set approvals.mode off
+</span></span></code></pre></div><p>Comprobar:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>hermes -p freegpt-web approvals test <span style="color:#e6db74">&#34;python3 -c &#39;print(1)&#39;&#34;</span>
+</span></span></code></pre></div><div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-text" data-lang="text"><span style="display:flex;"><span>command : python3 -c &#39;print(1)&#39;
+</span></span><span style="display:flex;"><span>env-type: local
+</span></span><span style="display:flex;"><span>verdict : allow  (exit 0)
+</span></span><span style="display:flex;"><span>detail  : approval bypass active (--yolo or approvals.mode: off); only hardline/deny rules would block
+</span></span></code></pre></div><p><code>mode: off</code> también cubre los one-shot (<code>-q</code>) y los turnos sin humano, que por defecto se deniegan. Las reglas de <code>approvals.deny</code> y los bloqueos hardline siguen activos aunque YOLO esté prendido: si querés que nada bloquee, dejá <code>approvals.deny</code> vacío.</p>
+<p>Volver atrás:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>hermes config set approvals.mode smart
+</span></span></code></pre></div><hr>
+<h2 id="8-prueba-1-one-shot">8. Prueba 1 (one-shot)</h2>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>mkdir -p /tmp/hermes-freegpt-test
+</span></span><span style="display:flex;"><span>cd /tmp/hermes-freegpt-test
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>cat &gt; prompt.txt <span style="color:#e6db74">&lt;&lt;&#39;EOF&#39;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">Necesito que realices una tarea, no que me expliques cómo hacerla.
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">1. Utilizá write_file para crear prueba.txt.
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">2. Escribí exactamente: HERMES FREEGPT FUNCIONA
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">3. Utilizá read_file para leerlo.
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">4. Utilizá terminal para ejecutar: cat prueba.txt &amp;&amp; sha256sum prueba.txt
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">5. Comprobá que el contenido sea correcto.
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">Informame qué herramientas ejecutaste y sus resultados.
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">EOF</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>timeout <span style="color:#ae81ff">540</span> hermes -p freegpt-web chat <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  -t <span style="color:#e6db74">&#34;file,terminal&#34;</span> <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  --query-file prompt.txt <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  --oneshot --max-turns <span style="color:#ae81ff">15</span> --run-budget <span style="color:#ae81ff">420</span> -Q
+</span></span></code></pre></div><p>Verificar afuera:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>cat prueba.txt
+</span></span><span style="display:flex;"><span>sha256sum prueba.txt
+</span></span></code></pre></div><div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-text" data-lang="text"><span style="display:flex;"><span>HERMES FREEGPT FUNCIONA
+</span></span><span style="display:flex;"><span>07d8676f3e72d2b1d2b6da57f2ec6a3c180cbfa31b476de22b64037464907136  prueba.txt
+</span></span></code></pre></div><p>(el hash es del archivo sin salto de línea final; si tu <code>write_file</code> agrega <code>\n</code>, cambia).</p>
+<hr>
+<h2 id="9-prueba-2-multi-paso">9. Prueba 2 (multi-paso)</h2>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>mkdir -p /tmp/hermes-freegpt-test/ciclo2
+</span></span><span style="display:flex;"><span>cd /tmp/hermes-freegpt-test/ciclo2
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>cat &gt; prompt.txt <span style="color:#e6db74">&lt;&lt;&#39;EOF&#39;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">Tarea real, ejecutá las herramientas. No expliques de antemano.
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">1. write_file: creá suma_cuadrados.py que imprima la suma de los cuadrados del 1 al 10.
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">2. terminal: ejecutá `python3 suma_cuadrados.py`.
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">3. write_file: creá resultado.txt con la línea `resultado=&lt;valor&gt;`.
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">4. read_file: leé resultado.txt.
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">5. terminal: ejecutá `ls -l &amp;&amp; cat resultado.txt`.
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">Al final informá: valor esperado, valor obtenido, y si coinciden.
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">EOF</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>timeout <span style="color:#ae81ff">540</span> hermes -p freegpt-web chat <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  -t <span style="color:#e6db74">&#34;file,terminal&#34;</span> <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  --query-file prompt.txt <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  --oneshot --max-turns <span style="color:#ae81ff">20</span> --run-budget <span style="color:#ae81ff">420</span> -Q
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>python3 suma_cuadrados.py
+</span></span><span style="display:flex;"><span>cat resultado.txt
+</span></span></code></pre></div><p>Resultado: <code>385</code> y <code>resultado=385</code>.</p>
+<hr>
+<h2 id="10-verificar-que-usa-el-proxy">10. Verificar que usa el proxy</h2>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>sqlite3 -line ~/.hermes/profiles/freegpt-web/state.db <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  <span style="color:#e6db74">&#34;select model, billing_provider, billing_base_url, api_call_count, estimated_cost_usd
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">     from session_model_usage order by rowid desc limit 2;&#34;</span>
+</span></span></code></pre></div><div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-text" data-lang="text"><span style="display:flex;"><span>model: qwen/Qwen3.8-Flash-Next
+</span></span><span style="display:flex;"><span>billing_provider: custom
+</span></span><span style="display:flex;"><span>billing_base_url: http://127.0.0.1:9655/v1
+</span></span><span style="display:flex;"><span>api_call_count: 4
+</span></span><span style="display:flex;"><span>estimated_cost_usd: 0.0
+</span></span></code></pre></div><hr>
+<h2 id="11-uso-diario">11. Uso diario</h2>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>hermes -p freegpt-web chat -t <span style="color:#e6db74">&#34;file,terminal&#34;</span>
+</span></span><span style="display:flex;"><span>freegpt-web chat -t <span style="color:#e6db74">&#34;file,terminal&#34;</span>      <span style="color:#75715e"># alias</span>
+</span></span><span style="display:flex;"><span>hermes chat                              <span style="color:#75715e"># perfil habitual</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>hermes -p freegpt-web chat --reasoning medium
+</span></span><span style="display:flex;"><span>hermes -p freegpt-web chat --continue
+</span></span><span style="display:flex;"><span>hermes -p freegpt-web chat --resume latest
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>hermes -p freegpt-web model
+</span></span><span style="display:flex;"><span>hermes -p freegpt-web tools
+</span></span><span style="display:flex;"><span>hermes -p freegpt-web gateway status
+</span></span></code></pre></div><p>El upstream solo acepta <code>reasoning_effort</code> <code>xhigh</code> (default), <code>medium</code> o <code>low</code>. Si ves <code>Unexpected reasoning effort none</code>, usá <code>--reasoning medium</code>.</p>
+<hr>
+<h2 id="12-errores">12. Errores</h2>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span><span style="color:#75715e"># connection refused :9655</span>
+</span></span><span style="display:flex;"><span>cd ~/freegpt-proxy <span style="color:#f92672">&amp;&amp;</span> npm start
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># ready:false / HTTP 403 al descubrir</span>
+</span></span><span style="display:flex;"><span>curl -i https://freegpt.party/ | head
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># el proxy necesita los headers de navegador; no lo apuntes directo al upstream</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># 429 concurrency_limit_exceeded</span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># token público compartido: esperá (el proxy reintenta solo)</span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># o usá token propio:</span>
+</span></span><span style="display:flex;"><span>FREEGPT_API_KEY<span style="color:#f92672">=</span><span style="color:#e6db74">&#39;tr-...&#39;</span> npm start
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># ver el estado del proxy</span>
+</span></span><span style="display:flex;"><span>curl -s http://127.0.0.1:9655/readyz | jq
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># log del proxy en segundo plano</span>
+</span></span><span style="display:flex;"><span>tail -f /tmp/freegpt-proxy.log
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># modelo inexistente</span>
+</span></span><span style="display:flex;"><span>curl -s http://127.0.0.1:9655/v1/models | jq -r <span style="color:#e6db74">&#39;.data[].id&#39;</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># config vieja</span>
+</span></span><span style="display:flex;"><span>hermes -p freegpt-web config migrate
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># ver si una aprobación bloquea</span>
+</span></span><span style="display:flex;"><span>hermes -p freegpt-web approvals test <span style="color:#e6db74">&#34;tu comando&#34;</span>
+</span></span></code></pre></div><hr>
+<h2 id="13-seguridad">13. Seguridad</h2>
+<p><code>approvals.mode: off</code> no es un sandbox: <code>terminal</code> corre con tus permisos y sin confirmación. Un <code>rm -rf</code> mal escrito no pregunta nada.</p>
+<ul>
+<li>Probá siempre en <code>/tmp</code>.</li>
+<li>Dejá YOLO solo en el perfil descartable (<code>-p freegpt-web</code>) si no lo querés en todo el sistema.</li>
+<li>Revisá <code>approvals.deny</code> si necesitás una lista negra que sobreviva al modo off.</li>
+</ul>
+
+  </div>
+  <section class="comments" aria-label="Comentarios">
+  <h2>Comentarios</h2>
+  <script src="https://giscus.app/client.js"
+    data-repo="imlauera/giscus"
+    data-repo-id="R_kgDOV5a80w"
+    data-category="General"
+    data-category-id="DIC_kwDOV5a8084DL1K7"
+    data-mapping="pathname"
+    data-strict="0"
+    data-reactions-enabled="1"
+    data-emit-metadata="0"
+    data-input-position="bottom"
+    data-theme="preferred_color_scheme"
+    data-lang="es"
+    crossorigin="anonymous"
+    async>
+  </script>
+</section>
+</article>
+
+  </main>
+  <footer class="site-footer">
+  <a href="/acerca/">acerca</a> · <a href="/servicios/">servicios</a> ·
+  <a href="/index.xml">rss</a> · 
+  <a href="https://github.com/imlauera/">github</a>
+</footer>
+
+  
+  <script src="/js/tts-reader.js" defer></script>
+  
+  
+</body>
+</html>
