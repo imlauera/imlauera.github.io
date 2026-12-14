@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title> · Imlauer</title>
+  <meta name="description" content="imlauerandres [at] gmail.com">
+  <link rel="canonical" href="https://imlauera.github.io/2026-12-13-tutorial-instalar-puppy-linux/">
+  <link rel="alternate" type="application/rss+xml" href="https://imlauera.github.io/index.xml" title="Imlauer">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="site-header">
+  <a class="site-title" href="/">Imlauer</a>
+</header>
+
+  <main>
+    
+<article class="post">
+  <h1></h1>
+  <p class="meta">
+    <time datetime="0001-01-01">0001-01-01</time>
+    
+  </p>
+  
+  
+    
+    
+      
+        
+      
+    
+  
+  
+  
+  
+    
+      
+    
+  
+  
+  
+  
+    
+  
+  
+  
+  
+  
+  
+  <section class="tts-reader" data-tts-reader>
+  <p class="audio-label">Leer en voz alta (navegador)</p>
+  <div class="tts-controls">
+    <button type="button" data-tts-play>Leer</button>
+    <button type="button" data-tts-pause disabled>Pausar</button>
+    <button type="button" data-tts-stop disabled>Detener</button>
+    <label class="tts-rate">Velocidad
+      <input type="range" min="0.75" max="2" step="0.05" value="1" data-tts-rate>
+      <span data-tts-rate-value>1.00x</span>
+    </label>
+    <label class="tts-voice">Voz
+      <select data-tts-voice></select>
+    </label>
+  </div>
+  <p class="audio-meta" data-tts-status>Listo para leer.</p>
+  <p class="audio-meta">Usa la voz del navegador (Web Speech API). Para descargar MP3, usá el reproductor/descarga cuando esté disponible.</p>
+</section>
+
+  <div class="content">
+    <h1 id="tutorial-instalación-de-puppy-linux-en-el-disco-interno">Tutorial: Instalación de Puppy Linux en el disco interno</h1>
+<blockquote>
+<p><strong>Actualización 13/12/2026:</strong> el primer arranque quedó en pantalla negra. La causa y la reparación están en la <strong>sección 14</strong> al final. El menú de GRUB y el arranque UEFI ya fueron corregidos.</p>
+</blockquote>
+<p><strong>Fecha:</strong> 13 de diciembre de 2026<br>
+<strong>Equipo:</strong> Intel Celeron N2806, 2 núcleos, 3.7 GiB de RAM<br>
+<strong>Disco interno:</strong> <code>/dev/sda</code> — Seagate ST9160310AS, 149 GiB, mecánico (5400 rpm)<br>
+<strong>Sistema instalado:</strong> BookwormPup64 10.0.12 (kernel 6.1.148)<br>
+<strong>Firmware:</strong> UEFI (Secure Boot desactivado)<br>
+<strong>USB de instalación:</strong> <code>/dev/sdb</code> (Ventoy) — <strong>no se modificó</strong></p>
+<blockquote>
+<p><strong>Advertencia:</strong> Este procedimiento borra todo el disco. En este caso se borró Arch Linux completo (EFI, swap y rootfs). No se hizo backup. El <code>.bashrc</code> de <code>/home/esotericwarfare</code> se perdió junto con el resto de la partición.</p>
+</blockquote>
+<hr>
+<h2 id="1-resultado-final">1. Resultado final</h2>
+<table>
+	<thead>
+			<tr>
+					<th>Partición</th>
+					<th style="text-align: right">Tamaño</th>
+					<th>Tipo GPT</th>
+					<th>Formato</th>
+					<th>Etiqueta</th>
+					<th>Uso</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td><code>/dev/sda1</code></td>
+					<td style="text-align: right">512 MiB</td>
+					<td>EFI System (<code>ef00</code>)</td>
+					<td>FAT32</td>
+					<td><code>ESP</code></td>
+					<td>Arranque UEFI / GRUB2</td>
+			</tr>
+			<tr>
+					<td><code>/dev/sda2</code></td>
+					<td style="text-align: right">4 GiB</td>
+					<td>Linux swap (<code>8200</code>)</td>
+					<td>swap</td>
+					<td><code>SWAP</code></td>
+					<td>Swap de seguridad</td>
+			</tr>
+			<tr>
+					<td><code>/dev/sda3</code></td>
+					<td style="text-align: right">144.5 GiB</td>
+					<td>Linux filesystem (<code>8300</code>)</td>
+					<td>ext4</td>
+					<td><code>Puppy</code></td>
+					<td>Puppy + savefolder</td>
+			</tr>
+	</tbody>
+</table>
+<p><strong>Datos útiles:</strong></p>
+<ul>
+<li>Tabla de particiones: <strong>GPT</strong></li>
+<li>UUID de <code>/dev/sda1</code>: <code>DE6B-86C5</code></li>
+<li>UUID de <code>/dev/sda2</code>: <code>b7ea3836-9387-4941-97be-afc3deaf69ea</code></li>
+<li>UUID de <code>/dev/sda3</code>: <code>fe1045f4-1f4f-4b6e-a746-680ed743f133</code></li>
+<li>Entrada UEFI principal: <code>Boot0002* Puppy Linux</code> → <code>\EFI\Puppy\bootx64.efi</code></li>
+<li>Entrada UEFI de respaldo: <code>\EFI\BOOT\BOOTX64.EFI</code></li>
+<li>Carpeta de Puppy: <code>/dev/sda3/puppy_bookwormpup64_10.0.12</code></li>
+<li>Savefolder: <code>/dev/sda3/puppy_bookwormpup64_10.0.12/dpupbw64save</code></li>
+</ul>
+<hr>
+<h2 id="2-hardware-detectado">2. Hardware detectado</h2>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-text" data-lang="text"><span style="display:flex;"><span>CPU:      Intel Celeron N2806 @ 1.60 GHz (2 núcleos)
+</span></span><span style="display:flex;"><span>RAM:      3.7 GiB
+</span></span><span style="display:flex;"><span>Disco:    ST9160310AS, 312581808 sectores de 512 B = 149 GiB
+</span></span><span style="display:flex;"><span>Rotación: 1 (disco mecánico)
+</span></span><span style="display:flex;"><span>Firmware: UEFI
+</span></span><span style="display:flex;"><span>Secure Boot: desactivado
+</span></span><span style="display:flex;"><span>Arranque: USB Ventoy (/dev/sdb)
+</span></span></code></pre></div><p>El disco interno estaba así antes de borrar:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-text" data-lang="text"><span style="display:flex;"><span>sda1   487M   vfat    EFI System        (arranque UEFI de Arch/Debian)
+</span></span><span style="display:flex;"><span>sda2   7.6G   swap    Linux swap
+</span></span><span style="display:flex;"><span>sda3   140.9G ext4    Linux filesystem   (rootfs de Arch Linux)
+</span></span></code></pre></div><hr>
+<h2 id="3-decisiones-técnicas">3. Decisiones técnicas</h2>
+<h3 id="31-instalación-frugal-no-completa">3.1 Instalación frugal, no completa</h3>
+<p>Puppy se instaló en modo <strong>frugal</strong>: los archivos grandes del sistema (<code>.sfs</code>) se copian a RAM al arrancar y se ejecutan desde ahí. Esto es lo que hace que Puppy sea rápido, aunque el disco sea mecánico.</p>
+<ul>
+<li>El sistema base ocupa unos <strong>750 MB</strong> en RAM.</li>
+<li>Los programas y los datos que abrís después también consumen RAM.</li>
+<li>Los cambios y la configuración se guardan en el <strong>savefolder</strong> del disco.</li>
+</ul>
+<h3 id="32-swap-de-4-gib">3.2 Swap de 4 GiB</h3>
+<p>El equipo tiene <strong>3.7 GiB de RAM</strong>. Aunque Puppy cargue el sistema en RAM, si abrís un navegador con muchas pestañas o programas pesados, la memoria se puede llenar.</p>
+<p>Se creó una partición swap de <strong>4 GiB</strong> como red de seguridad. No se usa en uso normal; solo entra en acción si falta RAM. En un disco mecánico es preferible tenerla antes que quedarse sin memoria.</p>
+<h3 id="33-zswap">3.3 zswap</h3>
+<p>Se activó <strong>zswap</strong>, que comprime páginas frías en RAM antes de mandarlas al swap del disco. Es más rápido que escribir en el disco y evita la mayor parte del I/O.</p>
+<ul>
+<li><code>zswap.max_pool_percent=25</code> <strong>no reserva</strong> el 25 % de la RAM: es solo un tope para los datos comprimidos.</li>
+<li>No se activa en uso normal; solo cuando hay presión de memoria.</li>
+<li>Se puede quitar fácilmente (ver sección 6).</li>
+</ul>
+<h3 id="34-gpt--uefi">3.4 GPT + UEFI</h3>
+<p>El equipo arranca en modo UEFI. Se creó una tabla <strong>GPT</strong> y una partición EFI de 512 MiB, que es suficiente para GRUB2 y sus módulos.</p>
+<p>Secure Boot estaba <strong>desactivado</strong>, así que se puede usar GRUB2 sin firmar. Si algún día se activa Secure Boot, este GRUB no va a arrancar sin firmas/MOK.</p>
+<h3 id="35-ext4-con--m-1">3.5 ext4 con <code>-m 1</code></h3>
+<p>Se formateó con <code>mkfs.ext4 -m 1</code>, que reserva solo el 1 % del espacio para root (en vez del 5 % habitual). En un disco de 144 GiB eso libera varios GiB. Se mantuvo el <strong>journal</strong> para proteger la integridad ante cortes de luz.</p>
+<hr>
+<h2 id="4-procedimiento-paso-a-paso">4. Procedimiento paso a paso</h2>
+<blockquote>
+<p>Todo lo de esta sección se ejecutó <strong>desde el Puppy live</strong>, arrancado desde el USB Ventoy. El USB (<code>/dev/sdb</code>) no se tocó en ningún momento.</p>
+</blockquote>
+<h3 id="41-verificar-el-hardware-y-el-disco">4.1 Verificar el hardware y el disco</h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>lsblk -o NAME,SIZE,TYPE,FSTYPE,LABEL,UUID,MOUNTPOINT
+</span></span><span style="display:flex;"><span>blkid
+</span></span><span style="display:flex;"><span>efibootmgr -v
+</span></span><span style="display:flex;"><span>cat /sys/block/sda/queue/rotational   <span style="color:#75715e"># 1 = disco mecánico</span>
+</span></span></code></pre></div><p>Verificar Secure Boot (el último byte debe ser <code>0</code>):</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>od -An -t u1 /sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c
+</span></span></code></pre></div><h3 id="42-desactivar-swap-y-desmontar">4.2 Desactivar swap y desmontar</h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>swapoff -a
+</span></span><span style="display:flex;"><span>umount /dev/sda* 2&gt;/dev/null <span style="color:#f92672">||</span> true
+</span></span></code></pre></div><p>Comprobar que no quede nada montado de <code>/dev/sda</code>:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>mount | grep /dev/sda <span style="color:#f92672">||</span> echo <span style="color:#e6db74">&#34;sda libre&#34;</span>
+</span></span></code></pre></div><h3 id="43-borrar-y-crear-la-tabla-gpt">4.3 Borrar y crear la tabla GPT</h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>wipefs -a /dev/sda
+</span></span><span style="display:flex;"><span>sgdisk --zap-all /dev/sda
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>sgdisk -n 1:0:+512M -t 1:ef00 -c 1:<span style="color:#e6db74">&#34;EFI System&#34;</span> <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>       -n 2:0:+4G    -t 2:8200 -c 2:<span style="color:#e6db74">&#34;Linux swap&#34;</span> <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>       -n 3:0:0      -t 3:8300 -c 3:<span style="color:#e6db74">&#34;Puppy Linux&#34;</span> <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>       /dev/sda
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>partprobe /dev/sda
+</span></span><span style="display:flex;"><span>udevadm settle
+</span></span></code></pre></div><p>Qué hace cada cosa:</p>
+<ul>
+<li><code>wipefs -a</code>: borra firmas de sistemas de archivos y tablas viejas.</li>
+<li><code>sgdisk --zap-all</code>: destruye la tabla GPT anterior.</li>
+<li><code>-n 1:0:+512M</code>: partición 1, desde el primer sector libre, tamaño 512 MiB.</li>
+<li><code>-t 1:ef00</code>: tipo EFI System.</li>
+<li><code>-n 2:0:+4G</code>: swap de 4 GiB.</li>
+<li><code>-n 3:0:0</code>: partición 3, desde el primer sector libre hasta el final.</li>
+<li><code>partprobe</code> + <code>udevadm settle</code>: hace que el kernel vuelva a leer la tabla.</li>
+</ul>
+<p>Verificar:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>sgdisk -p /dev/sda
+</span></span></code></pre></div><h3 id="44-formatear-las-particiones">4.4 Formatear las particiones</h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>mkfs.fat -F32 -n ESP /dev/sda1
+</span></span><span style="display:flex;"><span>mkswap -L SWAP /dev/sda2
+</span></span><span style="display:flex;"><span>mkfs.ext4 -F -L Puppy -m <span style="color:#ae81ff">1</span> /dev/sda3
+</span></span></code></pre></div><h3 id="45-copiar-puppy-al-disco">4.5 Copiar Puppy al disco</h3>
+<p>Montar la ISO de Puppy (en el live de Ventoy aparece como <code>/dev/ventoy</code>) y la partición destino:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>mkdir -p /mnt/pupiso /mnt/target
+</span></span><span style="display:flex;"><span>mount -o ro /dev/ventoy /mnt/pupiso
+</span></span><span style="display:flex;"><span>mount /dev/sda3 /mnt/target
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>mkdir -p /mnt/target/puppy_bookwormpup64_10.0.12
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>cp -a /mnt/pupiso/vmlinuz <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>      /mnt/pupiso/initrd.gz <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>      /mnt/pupiso/ucode.cpio <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>      /mnt/target/puppy_bookwormpup64_10.0.12/
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>cp -a /mnt/pupiso/*.sfs <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>      /mnt/target/puppy_bookwormpup64_10.0.12/
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>sync
+</span></span></code></pre></div><p>Archivos copiados (unos 776 MB):</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-text" data-lang="text"><span style="display:flex;"><span>vmlinuz
+</span></span><span style="display:flex;"><span>initrd.gz
+</span></span><span style="display:flex;"><span>ucode.cpio
+</span></span><span style="display:flex;"><span>puppy_dpupbw64_10.0.12.sfs
+</span></span><span style="display:flex;"><span>zdrv_dpupbw64_10.0.12.sfs
+</span></span><span style="display:flex;"><span>fdrv_dpupbw64_10.0.12.sfs
+</span></span><span style="display:flex;"><span>adrv_dpupbw64_10.0.12.sfs
+</span></span><span style="display:flex;"><span>bdrv_dpupbw64_10.0.12.sfs
+</span></span><span style="display:flex;"><span>kbuild-6.1.148.sfs
+</span></span></code></pre></div><h3 id="46-crear-el-savefolder-inicial-y-los-ajustes-regionales">4.6 Crear el savefolder inicial y los ajustes regionales</h3>
+<p>Puppy guarda los cambios en una carpeta llamada <code>dpupbw64save</code> (el prefijo <code>dpupbw64</code> sale de <code>DISTRO_FILE_PREFIX</code>). En modo overlay la carpeta tiene dos subdirectorios: <code>upper</code> (los archivos modificados) y <code>work</code> (trabajo del overlay).</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>SAVE<span style="color:#f92672">=</span>/mnt/target/puppy_bookwormpup64_10.0.12/dpupbw64save
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>mkdir -p <span style="color:#e6db74">&#34;</span>$SAVE<span style="color:#e6db74">/upper/etc&#34;</span> <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>         <span style="color:#e6db74">&#34;</span>$SAVE<span style="color:#e6db74">/upper/initrd&#34;</span> <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>         <span style="color:#e6db74">&#34;</span>$SAVE<span style="color:#e6db74">/upper/root&#34;</span> <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>         <span style="color:#e6db74">&#34;</span>$SAVE<span style="color:#e6db74">/work&#34;</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># Hora Argentina (UTC-3). Puppy usa nombres Etc/GMT±N para el reloj del tray.</span>
+</span></span><span style="display:flex;"><span>ln -sfn /usr/share/zoneinfo/Etc/GMT+3 <span style="color:#e6db74">&#34;</span>$SAVE<span style="color:#e6db74">/upper/etc/localtime&#34;</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># Teclado español</span>
+</span></span><span style="display:flex;"><span>printf <span style="color:#e6db74">&#39;es&#39;</span> &gt; <span style="color:#e6db74">&#34;</span>$SAVE<span style="color:#e6db74">/upper/etc/keymap&#34;</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># Ficha de la distro para que el savefolder sea aceptado sin pedir upgrade</span>
+</span></span><span style="display:flex;"><span>cp /initrd/DISTRO_SPECS <span style="color:#e6db74">&#34;</span>$SAVE<span style="color:#e6db74">/upper/initrd/DISTRO_SPECS&#34;</span>
+</span></span></code></pre></div><blockquote>
+<p><strong>Nota:</strong> Argentina es UTC-3 todo el año (no usa horario de verano), por eso <code>Etc/GMT+3</code> es equivalente a <code>America/Argentina/Buenos_Aires</code>. Además, el reloj analógico de Puppy (<code>timebar</code>) espera el formato <code>GMT±N</code>, no un nombre de zona como <code>Argentina</code>.</p>
+</blockquote>
+<h3 id="47-instalar-grub2-uefi">4.7 Instalar GRUB2 UEFI</h3>
+<p>Se usaron los binarios que ya trae Puppy en <code>/usr/local/frugalpup/</code>:</p>
+<ul>
+<li><code>grub2-efi-font.tar.xz</code>: fuentes y un <code>grub.cfg</code> puente.</li>
+<li><code>grub2-efi-bin.tar.xz</code>: <code>bootx64.efi</code> (shim), <code>grubx64.efi</code>, <code>mmx64.efi</code> y otro <code>grub.cfg</code> puente.</li>
+</ul>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>mkdir -p /mnt/esp
+</span></span><span style="display:flex;"><span>mount /dev/sda1 /mnt/esp
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># Fuentes de GRUB</span>
+</span></span><span style="display:flex;"><span>tar -xJf /usr/local/frugalpup/grub2-efi-font.tar.xz -C /mnt/esp
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># Binarios EFI en /EFI/Puppy</span>
+</span></span><span style="display:flex;"><span>mkdir -p /mnt/esp/EFI/Puppy /mnt/esp/EFI/BOOT
+</span></span><span style="display:flex;"><span>tar -xJf /usr/local/frugalpup/grub2-efi-bin.tar.xz -C /mnt/esp/EFI/Puppy
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># Copia de respaldo en la ruta estándar removible</span>
+</span></span><span style="display:flex;"><span>cp -f /mnt/esp/EFI/Puppy/bootx64.efi /mnt/esp/EFI/BOOT/BOOTX64.EFI
+</span></span><span style="display:flex;"><span>cp -f /mnt/esp/EFI/Puppy/grubx64.efi /mnt/esp/EFI/BOOT/grubx64.efi
+</span></span><span style="display:flex;"><span>cp -f /mnt/esp/EFI/Puppy/mmx64.efi   /mnt/esp/EFI/BOOT/mmx64.efi
+</span></span><span style="display:flex;"><span>cp -f /mnt/esp/EFI/Puppy/grub.cfg    /mnt/esp/EFI/BOOT/grub.cfg
+</span></span></code></pre></div><p>Los archivos <code>grub.cfg</code> que vienen en los tar son <strong>puentes</strong> y contienen solo:</p>
+<pre tabindex="0"><code class="language-grub" data-lang="grub"># The real config file for grub is /grub.cfg
+source /grub.cfg
+</code></pre><p>El menú real se escribe en la raíz de la partición EFI: <code>/mnt/esp/grub.cfg</code>.</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>cat &gt; /mnt/esp/grub.cfg <span style="color:#e6db74">&lt;&lt;&#39;EOF&#39;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74"># Puppy Linux BookwormPup64 10.0.12 - arranque UEFI
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">set default=0
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">set timeout=6
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">set menu_color_normal=&#39;light-gray/black&#39;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">set menu_color_highlight=&#39;black/cyan&#39;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">menuentry &#34;Puppy Linux BookwormPup64 10.0.12&#34; {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    search --no-floppy --fs-uuid --set=root fe1045f4-1f4f-4b6e-a746-680ed743f133
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    linux /puppy_bookwormpup64_10.0.12/vmlinuz pmedia=atahd psubdir=puppy_bookwormpup64_10.0.12 pfix=fsck,fsckp net.ifnames=0 plang=en_US.UTF-8 pkeys=es TZ=America/Argentina/Buenos_Aires zswap.enabled=1 zswap.max_pool_percent=25
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    initrd /puppy_bookwormpup64_10.0.12/ucode.cpio /puppy_bookwormpup64_10.0.12/initrd.gz
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">}
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">menuentry &#34;Puppy Linux - poca RAM (no copia SFS a RAM)&#34; {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    search --no-floppy --fs-uuid --set=root fe1045f4-1f4f-4b6e-a746-680ed743f133
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    linux /puppy_bookwormpup64_10.0.12/vmlinuz pmedia=atahd psubdir=puppy_bookwormpup64_10.0.12 pfix=nocopy,fsck,fsckp net.ifnames=0 plang=en_US.UTF-8 pkeys=es TZ=America/Argentina/Buenos_Aires zswap.enabled=1 zswap.max_pool_percent=25
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    initrd /puppy_bookwormpup64_10.0.12/ucode.cpio /puppy_bookwormpup64_10.0.12/initrd.gz
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">}
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">menuentry &#34;Puppy Linux - modo seguro (sin save)&#34; {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    search --no-floppy --fs-uuid --set=root fe1045f4-1f4f-4b6e-a746-680ed743f133
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    linux /puppy_bookwormpup64_10.0.12/vmlinuz pmedia=atahd psubdir=puppy_bookwormpup64_10.0.12 pfix=ram,fsck,fsckp net.ifnames=0 plang=en_US.UTF-8 pkeys=es TZ=America/Argentina/Buenos_Aires
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    initrd /puppy_bookwormpup64_10.0.12/ucode.cpio /puppy_bookwormpup64_10.0.12/initrd.gz
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">}
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">menuentry &#34;Puppy Linux - sin X (reparacion)&#34; {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    search --no-floppy --fs-uuid --set=root fe1045f4-1f4f-4b6e-a746-680ed743f133
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    linux /puppy_bookwormpup64_10.0.12/vmlinuz pmedia=atahd psubdir=puppy_bookwormpup64_10.0.12 pfix=nox,fsck,fsckp net.ifnames=0 plang=en_US.UTF-8 pkeys=es TZ=America/Argentina/Buenos_Aires
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    initrd /puppy_bookwormpup64_10.0.12/ucode.cpio /puppy_bookwormpup64_10.0.12/initrd.gz
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">}
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">menuentry &#34;Reiniciar&#34; {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    reboot
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">}
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">menuentry &#34;Apagar&#34; {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    halt
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">}
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">EOF</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>sync
+</span></span><span style="display:flex;"><span>umount /mnt/esp
+</span></span></code></pre></div><blockquote>
+<p>El bloque anterior usa <code>&lt;&lt;'EOF'</code> (con comillas) para que el shell no expanda nada. Si lo copiás tal cual, el UUID queda literal.</p>
+</blockquote>
+<h3 id="48-registrar-el-arranque-en-la-uefi">4.8 Registrar el arranque en la UEFI</h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span><span style="color:#75715e"># Borrar la entrada vieja que apuntaba a la ESP de Arch/Debian</span>
+</span></span><span style="display:flex;"><span>efibootmgr -b 000C -B 2&gt;/dev/null <span style="color:#f92672">||</span> true
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># Crear la entrada nueva</span>
+</span></span><span style="display:flex;"><span>efibootmgr -c -d /dev/sda -p <span style="color:#ae81ff">1</span> -L <span style="color:#e6db74">&#34;Puppy Linux&#34;</span> -l <span style="color:#e6db74">&#39;\EFI\Puppy\bootx64.efi&#39;</span>
+</span></span></code></pre></div><p>Poner a Puppy primero en el orden de arranque. Si la entrada nueva quedó como <code>Boot0002</code>:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>efibootmgr -o 0002,0000,0001,0013,0014,0015,0016,0017,0018,0019,001A
+</span></span></code></pre></div><p>Verificar:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>efibootmgr -v
+</span></span></code></pre></div><p>Tiene que aparecer algo así:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-text" data-lang="text"><span style="display:flex;"><span>Boot0002* Puppy Linux  HD(1,GPT,cb0b24ff-eac9-458f-8441-782a6d219c4c,0x800,0x100000)/File(\EFI\Puppy\bootx64.efi)
+</span></span></code></pre></div><h3 id="49-verificación-final-y-desmontaje">4.9 Verificación final y desmontaje</h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>blkid /dev/sda1 /dev/sda2 /dev/sda3
+</span></span><span style="display:flex;"><span>sgdisk -p /dev/sda
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>mount /dev/sda1 /mnt/esp
+</span></span><span style="display:flex;"><span>find /mnt/esp -maxdepth <span style="color:#ae81ff">3</span> -type f
+</span></span><span style="display:flex;"><span>umount /mnt/esp
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>mount /dev/sda3 /mnt/target
+</span></span><span style="display:flex;"><span>ls -lh /mnt/target/puppy_bookwormpup64_10.0.12
+</span></span><span style="display:flex;"><span>umount /mnt/target
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>sync
+</span></span></code></pre></div><hr>
+<h2 id="5-configuración-regional-aplicada">5. Configuración regional aplicada</h2>
+<p>La línea <code>linux</code> del menú de GRUB tiene estos parámetros:</p>
+<table>
+	<thead>
+			<tr>
+					<th>Parámetro</th>
+					<th>Para qué sirve</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td><code>pmedia=atahd</code></td>
+					<td>Indica que Puppy está en un disco interno ATA/SATA.</td>
+			</tr>
+			<tr>
+					<td><code>psubdir=puppy_bookwormpup64_10.0.12</code></td>
+					<td>Carpeta donde están los <code>.sfs</code>.</td>
+			</tr>
+			<tr>
+					<td><code>pfix=fsck,fsckp</code></td>
+					<td>Revisa el savefolder y los sistemas de archivos al arrancar.</td>
+			</tr>
+			<tr>
+					<td><code>net.ifnames=0</code></td>
+					<td>Nombres de red clásicos (<code>eth0</code>, <code>wlan0</code>), como espera Puppy.</td>
+			</tr>
+			<tr>
+					<td><code>plang=en_US.UTF-8</code></td>
+					<td>Idioma del sistema: <strong>inglés</strong>.</td>
+			</tr>
+			<tr>
+					<td><code>pkeys=es</code></td>
+					<td>Teclado: <strong>español</strong>.</td>
+			</tr>
+			<tr>
+					<td><code>TZ=America/Argentina/Buenos_Aires</code></td>
+					<td>Hora: <strong>Argentina (UTC-3)</strong>.</td>
+			</tr>
+			<tr>
+					<td><code>zswap.enabled=1</code></td>
+					<td>Activa zswap.</td>
+			</tr>
+			<tr>
+					<td><code>zswap.max_pool_percent=25</code></td>
+					<td>Tope del pool comprimido (25 % de la RAM, no reservado).</td>
+			</tr>
+	</tbody>
+</table>
+<p>El savefolder también tiene <code>/etc/keymap</code> = <code>es</code> y <code>/etc/localtime</code> → <code>Etc/GMT+3</code>, para que los ajustes queden aunque cambies el menú.</p>
+<hr>
+<h2 id="6-zswap-y-swap-cómo-quitarlos-si-algún-día-querés">6. zswap y swap: cómo quitarlos si algún día querés</h2>
+<h3 id="61-quitar-zswap">6.1 Quitar zswap</h3>
+<p>Montar la ESP y editar el menú real:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>mkdir -p /mnt/esp
+</span></span><span style="display:flex;"><span>mount /dev/sda1 /mnt/esp
+</span></span><span style="display:flex;"><span>nano /mnt/esp/grub.cfg
+</span></span></code></pre></div><p>Borrar de todas las líneas <code>linux</code> estos dos parámetros:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-text" data-lang="text"><span style="display:flex;"><span>zswap.enabled=1 zswap.max_pool_percent=25
+</span></span></code></pre></div><p>Guardar, sincronizar y desmontar:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>sync
+</span></span><span style="display:flex;"><span>umount /mnt/esp
+</span></span></code></pre></div><h3 id="62-desactivar-el-swap">6.2 Desactivar el swap</h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>swapoff /dev/sda2
+</span></span></code></pre></div><p>Si querés que no se active más, cambiá el tipo de partición (por ejemplo a <code>8300</code>), pero <strong>no es necesario</strong>: el swap no molesta ni hace lenta la PC si no se usa.</p>
+<hr>
+<h2 id="7-primer-arranque">7. Primer arranque</h2>
+<ol>
+<li>Apagar el equipo.</li>
+<li><strong>Sacar el USB de Ventoy</strong> (o dejarlo, pero Puppy ya está primero en el orden de arranque).</li>
+<li>Encender.</li>
+<li>Si el firmware no arranca solo Puppy, apretar la tecla de menú de arranque (F12, F9 o F10 según la máquina) y elegir <strong>Puppy Linux</strong>.</li>
+</ol>
+<p>En el primer arranque:</p>
+<ul>
+<li>Se carga el savefolder <code>dpupbw64save</code>.</li>
+<li>El teclado ya está en español y la hora en Argentina.</li>
+<li>Puppy puede mostrar el asistente de bienvenida/configuración; los valores de idioma, teclado y hora ya están puestos.</li>
+<li>Al apagar, si pregunta si guardar la sesión, responder que sí para conservar cambios.</li>
+</ul>
+<p><strong>Si algo falla</strong>, en el menú de GRUB están:</p>
+<ul>
+<li><code>Puppy Linux - poca RAM (no copia SFS a RAM)</code></li>
+<li><code>Puppy Linux - modo seguro (sin save)</code></li>
+<li><code>Puppy Linux - sin X (reparacion)</code></li>
+</ul>
+<hr>
+<h2 id="8-mantenimiento">8. Mantenimiento</h2>
+<h3 id="81-backup-del-savefolder">8.1 Backup del savefolder</h3>
+<p>El savefolder contiene todos tus cambios y configuración. Conviene copiarlo a un USB de vez en cuando.</p>
+<p>En Puppy, la partición interna se monta normalmente en <code>/mnt/home</code>. Por ejemplo:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>cp -a /mnt/home/puppy_bookwormpup64_10.0.12/dpupbw64save <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>      /mnt/sdb1/backup-dpupbw64save-<span style="color:#66d9ef">$(</span>date +%F<span style="color:#66d9ef">)</span>
+</span></span></code></pre></div><p>(Reemplazá <code>/mnt/sdb1</code> por el punto de montaje real del USB.)</p>
+<h3 id="82-cambiar-el-teclado">8.2 Cambiar el teclado</h3>
+<ul>
+<li>Desde el menú: <strong>Setup → Keyboard/Mouse</strong> (o similar).</li>
+<li>Desde consola: <code>keymap-set es</code>.</li>
+<li>Para que sea permanente, el parámetro <code>pkeys=es</code> ya está en GRUB; si cambiás de layout, actualizá ese valor.</li>
+</ul>
+<h3 id="83-cambiar-la-horazona">8.3 Cambiar la hora/zona</h3>
+<ul>
+<li>Desde el menú: <strong>Setup → Timezone</strong>.</li>
+<li>Desde consola: <code>timezone-set</code>.</li>
+<li>O manualmente:</li>
+</ul>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>ln -sfn /usr/share/zoneinfo/Etc/GMT+3 /etc/localtime
+</span></span></code></pre></div><p>Si cambiás la zona, actualizá también <code>TZ=</code> en <code>/grub.cfg</code> para que coincida.</p>
+<h3 id="84-actualizar-puppy">8.4 Actualizar Puppy</h3>
+<ul>
+<li>Usar <strong>Puppy Package Manager (PPM)</strong> o <strong>Quickpet</strong> para programas.</li>
+<li>Para actualizar la base, se pueden reemplazar los <code>.sfs</code> por los de una versión nueva. <strong>Antes, hacer backup del savefolder.</strong></li>
+<li>No hace falta reinstalar todo si solo querés actualizar paquetes.</li>
+</ul>
+<h3 id="85-editar-el-menú-de-grub">8.5 Editar el menú de GRUB</h3>
+<p>El menú real está en la partición EFI:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-text" data-lang="text"><span style="display:flex;"><span>/dev/sda1 → /grub.cfg
+</span></span></code></pre></div><p>Los archivos <code>/boot/grub/grub.cfg</code> y <code>/EFI/Puppy/grub.cfg</code> son puentes que hacen <code>source /grub.cfg</code>. <strong>Editá siempre <code>/grub.cfg</code>.</strong></p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>mkdir -p /mnt/esp
+</span></span><span style="display:flex;"><span>mount /dev/sda1 /mnt/esp
+</span></span><span style="display:flex;"><span>nano /mnt/esp/grub.cfg
+</span></span><span style="display:flex;"><span>sync
+</span></span><span style="display:flex;"><span>umount /mnt/esp
+</span></span></code></pre></div><h3 id="86-limpiar-entradas-uefi-viejas-opcional">8.6 Limpiar entradas UEFI viejas (opcional)</h3>
+<p>Quedaron entradas viejas (<code>Gentoo</code>, <code>DEBIANUSB</code>) que apuntan a otros discos. No molestan, pero se pueden borrar:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>efibootmgr -b <span style="color:#ae81ff">0000</span> -B   <span style="color:#75715e"># Gentoo</span>
+</span></span><span style="display:flex;"><span>efibootmgr -b <span style="color:#ae81ff">0001</span> -B   <span style="color:#75715e"># DEBIANUSB</span>
+</span></span></code></pre></div><p>No borres <code>Boot0002</code> (Puppy).</p>
+<hr>
+<h2 id="9-solución-de-problemas">9. Solución de problemas</h2>
+<h3 id="no-aparece-grub--no-arranca-puppy">No aparece GRUB / no arranca Puppy</h3>
+<ul>
+<li>Entrar al menú de arranque del firmware (F12/F9/F10) y elegir <strong>Puppy Linux</strong>.</li>
+<li>Verificar que Secure Boot esté <strong>desactivado</strong>.</li>
+<li>Desde el live, revisar:</li>
+</ul>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>efibootmgr -v
+</span></span><span style="display:flex;"><span>ls /mnt/esp/EFI/Puppy
+</span></span></code></pre></div><ul>
+<li>Si la entrada UEFI se perdió, crearla de nuevo:</li>
+</ul>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>efibootmgr -c -d /dev/sda -p <span style="color:#ae81ff">1</span> -L <span style="color:#e6db74">&#34;Puppy Linux&#34;</span> -l <span style="color:#e6db74">&#39;\EFI\Puppy\bootx64.efi&#39;</span>
+</span></span></code></pre></div><h3 id="puppy_sfs-not-found-o-kernel-panic">“puppy_&hellip;sfs not found” o kernel panic</h3>
+<ul>
+<li>Verificar que los <code>.sfs</code> estén en <code>/dev/sda3/puppy_bookwormpup64_10.0.12</code>.</li>
+<li>Verificar que <code>psubdir=puppy_bookwormpup64_10.0.12</code> coincida exactamente.</li>
+<li>Verificar el UUID de <code>/dev/sda3</code> con <code>blkid</code> y que coincida con el <code>search --fs-uuid</code> de <code>/grub.cfg</code>.</li>
+<li>Probar la entrada <strong>“modo seguro (sin save)”</strong>.</li>
+</ul>
+<h3 id="el-teclado-no-está-en-español">El teclado no está en español</h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>keymap-set es
+</span></span></code></pre></div><p>Y verificar que en <code>/grub.cfg</code> esté <code>pkeys=es</code>.</p>
+<h3 id="la-hora-está-mal">La hora está mal</h3>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>date
+</span></span><span style="display:flex;"><span>cat /etc/localtime       <span style="color:#75715e"># debe apuntar a Etc/GMT+3</span>
+</span></span></code></pre></div><p>Revisar que en <code>/grub.cfg</code> esté <code>TZ=America/Argentina/Buenos_Aires</code>.</p>
+<h3 id="no-arranca-x">No arranca X</h3>
+<ul>
+<li>Elegir <strong>“sin X (reparacion)”</strong> en GRUB.</li>
+<li>Ejecutar <code>xorgwizard</code> y volver a probar.</li>
+</ul>
+<h3 id="el-savefolder-no-se-carga">El savefolder no se carga</h3>
+<ul>
+<li>Debe llamarse exactamente <code>dpupbw64save</code>.</li>
+<li>Debe estar dentro de <code>/puppy_bookwormpup64_10.0.12/</code>.</li>
+<li>Debe contener <code>upper/initrd/DISTRO_SPECS</code>.</li>
+</ul>
+<hr>
+<h2 id="10-comandos-útiles-en-puppy">10. Comandos útiles en Puppy</h2>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>lsblk -f                  <span style="color:#75715e"># discos y sistemas de archivos</span>
+</span></span><span style="display:flex;"><span>df -h                     <span style="color:#75715e"># espacio libre</span>
+</span></span><span style="display:flex;"><span>free -h                   <span style="color:#75715e"># memoria y swap</span>
+</span></span><span style="display:flex;"><span>mount | grep sda          <span style="color:#75715e"># qué está montado</span>
+</span></span><span style="display:flex;"><span>dmesg | less              <span style="color:#75715e"># mensajes del kernel</span>
+</span></span><span style="display:flex;"><span>efibootmgr -v             <span style="color:#75715e"># entradas UEFI</span>
+</span></span><span style="display:flex;"><span>blkid                     <span style="color:#75715e"># UUIDs</span>
+</span></span></code></pre></div><p>Para guardar la sesión manualmente, usar la opción <strong>Save</strong> del menú de Puppy (o el ícono correspondiente).</p>
+<hr>
+<h2 id="11-qué-no-hacer">11. Qué NO hacer</h2>
+<ul>
+<li><strong>No ejecutar de nuevo</strong> <code>wipefs</code>, <code>sgdisk --zap-all</code> ni <code>mkfs</code> sobre <code>/dev/sda</code> si no querés borrar Puppy.</li>
+<li><strong>No borrar</strong> <code>dpupbw64save</code> si querés conservar tus cambios.</li>
+<li><strong>No tocar <code>/dev/sdb</code></strong> si no querés perder el USB de Ventoy.</li>
+<li><strong>No activar Secure Boot</strong> sin firmar GRUB; este arranque no está preparado para Secure Boot.</li>
+<li><strong>No editar</strong> <code>/boot/grub/grub.cfg</code> ni <code>/EFI/Puppy/grub.cfg</code> esperando cambiar el menú: son puentes. El menú real es <code>/grub.cfg</code> en la ESP.</li>
+</ul>
+<hr>
+<h2 id="12-archivos-que-dejó-esta-instalación">12. Archivos que dejó esta instalación</h2>
+<p>Después de bootear, este tutorial va a estar en:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-text" data-lang="text"><span style="display:flex;"><span>/root/TUTORIAL-INSTALACION-PUPPY.md
+</span></span></code></pre></div><p>También hay una copia en la raíz de la partición Puppy:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-text" data-lang="text"><span style="display:flex;"><span>/mnt/home/TUTORIAL-INSTALACION-PUPPY.md
+</span></span></code></pre></div><p>Otros archivos importantes:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-text" data-lang="text"><span style="display:flex;"><span>/mnt/home/puppy_bookwormpup64_10.0.12/          # sistema Puppy (SFS, kernel, initrd)
+</span></span><span style="display:flex;"><span>/mnt/home/puppy_bookwormpup64_10.0.12/dpupbw64save/   # tus cambios y configuración
+</span></span><span style="display:flex;"><span>/dev/sda1 → /grub.cfg                            # menú real de GRUB
+</span></span><span style="display:flex;"><span>/dev/sda1 → /EFI/Puppy/bootx64.efi               # shim UEFI
+</span></span><span style="display:flex;"><span>/dev/sda1 → /EFI/Puppy/grubx64.efi               # GRUB
+</span></span></code></pre></div><hr>
+<h2 id="13-resumen-corto">13. Resumen corto</h2>
+<ol>
+<li>Se borró Arch Linux y su EFI/swap.</li>
+<li>Se creó GPT: 512 MB EFI + 4 GB swap + 144.5 GB ext4.</li>
+<li>Se copió Puppy 10.0.12 en modo frugal.</li>
+<li>Se creó el savefolder con teclado <code>es</code> y hora Argentina.</li>
+<li>Se instaló GRUB2 UEFI y se registró <code>Puppy Linux</code> primero.</li>
+<li>Se activó zswap para usar mejor los 3.7 GB de RAM.</li>
+<li>Reiniciar, sacar el USB y arrancar Puppy.</li>
+</ol>
+<p><strong>Fin del tutorial.</strong></p>
+<hr>
+<h2 id="14-corrección-del-13122026--pantalla-negra-al-arrancar">14. Corrección del 13/12/2026 — pantalla negra al arrancar</h2>
+<p><strong>Síntoma:</strong> al encender el equipo la pantalla quedaba negra y Puppy no arrancaba.</p>
+<h3 id="141-diagnóstico">14.1 Diagnóstico</h3>
+<p>Revisado desde el live, con <code>sda1</code> y <code>sda3</code> montadas:</p>
+<ul>
+<li>Las particiones, los UUID y los archivos de Puppy estaban correctos.</li>
+<li>Los <code>md5sum</code> de <code>vmlinuz</code>, <code>initrd.gz</code>, <code>ucode.cpio</code> y todos los <code>.sfs</code> son <strong>idénticos</strong> a los del ISO original.</li>
+<li>El savefolder <code>dpupbw64save</code> era válido (<code>upper</code>, <code>work</code> y <code>upper/initrd/DISTRO_SPECS</code> presentes).</li>
+<li>El problema estaba en <code>/grub.cfg</code>:
+<ol>
+<li>Faltaba la inicialización de video que usa el ISO original (<code>gfxterm</code>, <code>gfxmode=800x600</code>, <code>gfxpayload=keep</code>). En este equipo el firmware no muestra el texto de GRUB; si GRUB no pasa a modo gráfico, <strong>todo se ve negro</strong>, incluso los errores.</li>
+<li>Faltaba <code>insmod ext2</code>, necesario para que <code>search --fs-uuid</code> pueda leer la partición ext4. Si la búsqueda falla, GRUB no encuentra el kernel y se queda en el menú (invisible) para siempre.</li>
+</ol>
+</li>
+</ul>
+<h3 id="142-cambios-aplicados">14.2 Cambios aplicados</h3>
+<ul>
+<li><code>/grub.cfg</code> reescrito con el bloque de video que usan los instaladores oficiales de Puppy y el ISO: <code>insmod efi_gop</code>, <code>efi_uga</code>, <code>all_video</code>, <code>gfxterm</code>, <code>png</code>, <code>jpeg</code>, <code>set gfxmode=auto</code>, <code>set gfxpayload=keep</code>, <code>terminal_output gfxterm</code>, <code>loadfont /boot/grub/font.pf2</code>.</li>
+<li>Agregados <code>insmod part_gpt</code>, <code>fat</code>, <code>ext2</code>, <code>search_fs_uuid</code>.</li>
+<li>Búsqueda de la partición por UUID <strong>y</strong> respaldo por archivo (<code>search --file .../vmlinuz</code>).</li>
+<li>Nuevas entradas de menú:
+<ul>
+<li><code>Puppy Linux - modo seguro de video (nomodeset)</code> — para el caso de que el problema sea el driver <code>i915</code>.</li>
+<li><code>Puppy Linux - poca RAM (no copia SFS a RAM)</code>.</li>
+<li><code>Puppy Linux - modo seguro (sin save)</code>.</li>
+<li><code>Puppy Linux - sin X (reparacion)</code>.</li>
+<li><code>Puppy Linux - diagnostico (sin X, sin save)</code>.</li>
+<li><code>Puppy Linux - arranque directo por /dev/sda3</code>.</li>
+</ul>
+</li>
+<li>Copiados desde el ISO a la ESP: <code>/boot/grub/font.pf2</code> y <code>/boot/splash.png</code>.</li>
+<li>Se reemplazó <code>/EFI/BOOT/BOOTX64.EFI</code> por el GRUB directo del ISO (arranque sin <code>shim</code>, como respaldo).</li>
+<li>UEFI:
+<ul>
+<li><code>Boot0003 &quot;Puppy Linux (fallback)&quot;</code> → <code>\EFI\BOOT\BOOTX64.EFI</code> (primero en el orden).</li>
+<li><code>Boot0002 &quot;Puppy Linux&quot;</code> → <code>\EFI\Puppy\bootx64.efi</code> (shim firmado, segundo).</li>
+</ul>
+</li>
+<li>Copia de la configuración anterior en <code>/BACKUP-ARRANQUE-2026-12-13/</code>.</li>
+</ul>
+<h3 id="143-qué-hacer-en-el-próximo-arranque">14.3 Qué hacer en el próximo arranque</h3>
+<ol>
+<li>Apagar, <strong>sacar el USB Ventoy</strong> y encender.</li>
+<li>Debería aparecer el menú de GRUB (con fondo). Dejar la primera opción o elegir <code>Puppy Linux BookwormPup64 10.0.12</code>.</li>
+<li>Si la pantalla sigue negra pero se escucha actividad del disco, elegir <code>Puppy Linux - modo seguro de video (nomodeset)</code>.</li>
+<li>Si no aparece ni el menú: entrar al menú de arranque del firmware (F12/F9/F10), elegir <code>Puppy Linux</code> o <code>Puppy Linux (fallback)</code>, y verificar que el arranque esté en <strong>UEFI</strong> (no Legacy/CSM) con <strong>Secure Boot desactivado</strong>.</li>
+<li>Si arranca pero falla el entorno gráfico: usar <code>sin X (reparacion)</code> y ejecutar <code>xorgwizard</code>.</li>
+</ol>
+<h3 id="144-verificación-hecha-sin-reiniciar">14.4 Verificación hecha sin reiniciar</h3>
+<ul>
+<li><code>md5sum</code> de todos los archivos de Puppy: idénticos al ISO.</li>
+<li><code>e2fsck -fn /dev/sda3</code> y <code>fsck.fat -n /dev/sda1</code>: sin errores.</li>
+<li><code>efibootmgr -v</code>: <code>Boot0002</code> y <code>Boot0003</code> apuntan a la ESP correcta (<code>cb0b24ff-eac9-458f-8441-782a6d219c4c</code>).</li>
+</ul>
+<hr>
+<h2 id="15-resumen-del-arreglo-y-prueba-del-arranque-13122026">15. Resumen del arreglo y prueba del arranque (13/12/2026)</h2>
+<h3 id="151-qué-se-encontró">15.1 Qué se encontró</h3>
+<ul>
+<li>Los archivos de Puppy (<code>vmlinuz</code>, <code>initrd.gz</code>, <code>ucode.cpio</code> y todos los <code>.sfs</code>) tienen <strong>md5 idénticos a los del ISO</strong>. No estaban corruptos.</li>
+<li>El savefolder <code>dpupbw64save</code> era válido (tenía <code>upper</code>, <code>work</code> y <code>upper/initrd/DISTRO_SPECS</code>).</li>
+<li><strong>La instalación de Puppy estaba bien: lo que estaba mal era el arranque.</strong></li>
+<li>El problema estaba en <code>/grub.cfg</code> de la partición EFI (<code>/dev/sda1</code>):
+<ol>
+<li>Faltaba el modo gráfico (<code>gfxterm</code>, <code>gfxmode</code>, <code>gfxpayload</code>) que sí usan el ISO y los instaladores oficiales de Puppy. En este equipo, si GRUB no pasa a modo gráfico, <strong>la pantalla queda negra incluso para mostrar errores</strong>.</li>
+<li>Faltaban módulos y una búsqueda robusta de la partición (<code>insmod ext2/fat</code>, búsqueda por UUID con respaldo por archivo).</li>
+</ol>
+</li>
+</ul>
+<h3 id="152-qué-se-corrigió">15.2 Qué se corrigió</h3>
+<ul>
+<li><code>/grub.cfg</code> reescrito con el bloque de video del ISO + los módulos necesarios (<code>part_gpt</code>, <code>fat</code>, <code>ext2</code>, <code>search_fs_uuid</code>, <code>font</code>) + búsqueda por UUID y por archivo.</li>
+<li>Entradas de rescate agregadas al menú:
+<ul>
+<li><code>Puppy Linux - modo seguro de video (nomodeset)</code></li>
+<li><code>Puppy Linux - poca RAM (no copia SFS a RAM)</code></li>
+<li><code>Puppy Linux - modo seguro (sin save)</code></li>
+<li><code>Puppy Linux - sin X (reparacion)</code></li>
+<li><code>Puppy Linux - diagnostico (sin X, sin save)</code></li>
+<li><code>Puppy Linux - arranque directo por /dev/sda3</code></li>
+</ul>
+</li>
+<li>Copiados desde el ISO a la ESP: <code>/boot/grub/font.pf2</code> y <code>/boot/splash.png</code>.</li>
+<li><code>/EFI/BOOT/BOOTX64.EFI</code> quedó como <strong>GRUB directo del ISO</strong> (sin shim) y se creó la entrada UEFI <code>Puppy Linux (fallback)</code>.</li>
+<li>Orden de arranque UEFI: <code>Puppy Linux (fallback)</code> primero, <code>Puppy Linux</code> (shim) segundo.</li>
+<li>El arranque anterior quedó guardado en <code>/BACKUP-ARRANQUE-2026-12-13/</code> dentro de la partición Puppy.</li>
+<li><code>e2fsck</code> y <code>fsck.fat</code> dieron <strong>sin errores</strong>.</li>
+</ul>
+<h3 id="153-qué-hacer-en-el-próximo-arranque">15.3 Qué hacer en el próximo arranque</h3>
+<ol>
+<li>Apagar, <strong>sacar el USB Ventoy</strong> y encender.</li>
+<li>Debería aparecer el menú de GRUB. Dejar la primera opción o elegir <code>Puppy Linux BookwormPup64 10.0.12</code>.</li>
+<li>Si sigue en negro pero el disco trabaja, elegir <strong><code>Puppy Linux - modo seguro de video (nomodeset)</code></strong>.</li>
+<li>Si no aparece ni el menú: entrar al menú de arranque del firmware (F12/F9/F10) y elegir <strong><code>Puppy Linux (fallback)</code></strong> o <strong><code>Puppy Linux</code></strong>. Verificar que esté en <strong>UEFI</strong> (no Legacy/CSM) y con Secure Boot desactivado.</li>
+<li>Si arranca pero falla el entorno gráfico: usar <strong><code>sin X (reparacion)</code></strong> y ejecutar <code>xorgwizard</code>.</li>
+</ol>
+<blockquote>
+<p>Nota: el arreglo se hizo desde el live y no se pudo probar reiniciando la máquina. Por eso quedaron dos caminos de arranque independientes (GRUB directo y shim) y varias entradas de rescate. Si todavía falla, anotar exactamente qué se ve (logo del fabricante, menú de GRUB, texto, cursor) para ajustar sobre eso.</p>
+</blockquote>
+
+  </div>
+  <section class="comments" aria-label="Comentarios">
+  <h2>Comentarios</h2>
+  <script src="https://giscus.app/client.js"
+    data-repo="imlauera/giscus"
+    data-repo-id="R_kgDOV5a80w"
+    data-category="General"
+    data-category-id="DIC_kwDOV5a8084DL1K7"
+    data-mapping="pathname"
+    data-strict="0"
+    data-reactions-enabled="1"
+    data-emit-metadata="0"
+    data-input-position="bottom"
+    data-theme="preferred_color_scheme"
+    data-lang="es"
+    crossorigin="anonymous"
+    async>
+  </script>
+</section>
+</article>
+
+  </main>
+  <footer class="site-footer">
+  <a href="/acerca/">acerca</a> · <a href="/servicios/">servicios</a> ·
+  <a href="/index.xml">rss</a> · 
+  <a href="https://github.com/imlauera/">github</a>
+</footer>
+
+  
+  <script src="/js/tts-reader.js" defer></script>
+  
+  
+</body>
+</html>
