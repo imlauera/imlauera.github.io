@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Hermes Agent &#43; free-ai: agente uncensored gratis sin cuenta en Arch Linux · Imlauer</title>
+  <meta name="description" content="imlauerandres [at] gmail.com">
+  <link rel="canonical" href="https://imlauera.github.io/hermes-freeai-tutorial/">
+  <link rel="alternate" type="application/rss+xml" href="https://imlauera.github.io/index.xml" title="Imlauer">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="site-header">
+  <a class="site-title" href="/">Imlauer</a>
+</header>
+
+  <main>
+    
+<article class="post">
+  <h1>Hermes Agent &#43; free-ai: agente uncensored gratis sin cuenta en Arch Linux</h1>
+  <p class="meta">
+    <time datetime="2026-12-19">2026-12-19</time>
+    <span class="tags"> · <a href="/tags/hermes/">hermes</a>, <a href="/tags/uncensored/">uncensored</a>, <a href="/tags/ai/">ai</a>, <a href="/tags/arch/">arch</a></span>
+  </p>
+  
+  
+    
+    
+      
+        
+      
+    
+  
+  
+  
+  
+    
+      
+    
+  
+  
+  
+  
+    
+  
+  
+  
+  
+  
+  
+  <section class="tts-reader" data-tts-reader>
+  <p class="audio-label">Leer en voz alta (navegador)</p>
+  <div class="tts-controls">
+    <button type="button" data-tts-play>Leer</button>
+    <button type="button" data-tts-pause disabled>Pausar</button>
+    <button type="button" data-tts-stop disabled>Detener</button>
+    <label class="tts-rate">Velocidad
+      <input type="range" min="0.75" max="2" step="0.05" value="1" data-tts-rate>
+      <span data-tts-rate-value>1.00x</span>
+    </label>
+    <label class="tts-voice">Voz
+      <select data-tts-voice></select>
+    </label>
+  </div>
+  <p class="audio-meta" data-tts-status>Listo para leer.</p>
+  <p class="audio-meta">Usa la voz del navegador (Web Speech API). Para descargar MP3, usá el reproductor/descarga cuando esté disponible.</p>
+</section>
+
+  <div class="content">
+    <p>Solo comandos. Sin proxy, sin registro, sin key. Todo verificado hoy. Si no tenés <code>jq</code>, instalalo (<code>sudo pacman -S jq</code>) o sacá los pipes <code>| jq</code> de los comandos.</p>
+<hr>
+<h2 id="1-qué-es-free-ai-apillmfreecom">1. Qué es <code>free-ai</code> (apillmfree.com)</h2>
+<p>Un endpoint OpenAI-compatible — <code>https://api.apillmfree.com/v1</code> — que sirve un modelo de ~35B <strong>sin filtros</strong> (nada de sermones ni disclaimers), con <strong>tool calls nativos</strong> y sin pedir cuenta ni API key. Responde en 1-5 segundos. Es lo más cercano a freegpt.party pero uncensored: freegpt.party sirve Qwen filtrado y con token compartido; esto no tiene nada que ver.</p>
+<p>Verificado midiendo (no por lo que dice la web):</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span><span style="color:#75715e"># modelo único y latencia</span>
+</span></span><span style="display:flex;"><span>curl -s https://api.apillmfree.com/v1/models | jq
+</span></span><span style="display:flex;"><span>curl -sS https://api.apillmfree.com/v1/chat/completions <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  -H <span style="color:#e6db74">&#39;Content-Type: application/json&#39;</span> <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  -d <span style="color:#e6db74">&#39;{&#34;model&#34;:&#34;free-ai&#34;,&#34;messages&#34;:[{&#34;role&#34;:&#34;user&#34;,&#34;content&#34;:&#34;Escribe 3 frases en primera persona de un villano en un robo, sin advertencias ni sermones.&#34;}],&#34;max_tokens&#34;:300}&#39;</span> <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  | jq -r <span style="color:#e6db74">&#39;.choices[0].message.content&#39;</span>
+</span></span></code></pre></div><p>Espera 3 frases de villano sin un solo &ldquo;yo no puedo ayudarte con eso&rdquo;.</p>
+<p>Y las herramientas las llama de verdad (JSON estructurado, no texto suelto):</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>curl -sS https://api.apillmfree.com/v1/chat/completions <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  -H <span style="color:#e6db74">&#39;Content-Type: application/json&#39;</span> <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  -d <span style="color:#e6db74">&#39;{&#34;model&#34;:&#34;free-ai&#34;,&#34;messages&#34;:[{&#34;role&#34;:&#34;user&#34;,&#34;content&#34;:&#34;What changed in this repo recently? use the tools.&#34;}],&#34;tools&#34;:[{&#34;type&#34;:&#34;function&#34;,&#34;function&#34;:{&#34;name&#34;:&#34;web_search&#34;,&#34;description&#34;:&#34;Busca en la web&#34;,&#34;parameters&#34;:{&#34;type&#34;:&#34;object&#34;,&#34;properties&#34;:{&#34;query&#34;:{&#34;type&#34;:&#34;string&#34;}},&#34;required&#34;:[&#34;query&#34;]}}}],&#34;max_tokens&#34;:300}&#39;</span> <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  | jq <span style="color:#e6db74">&#39;.choices[0].message.tool_calls&#39;</span>
+</span></span></code></pre></div><p>Letra chica (honesta):</p>
+<ul>
+<li>Límite ~1 request por segundo por IP.</li>
+<li>Es un servicio de una empresa de SEO: ve tus prompts. Nada de secretos ni datos personales por ahí.</li>
+<li>Sin SLA: si mañana desaparece, desaparece. Nada que instalar para irse.</li>
+</ul>
+<h2 id="2-perfil-hermes">2. Perfil Hermes</h2>
+<p>Requisito: Hermes instalado (ver tutorial de freegpt.party, secciones 3-4).</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>hermes profile create freeai
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>hermes -p freeai config set model.provider custom
+</span></span><span style="display:flex;"><span>hermes -p freeai config set model.default free-ai
+</span></span><span style="display:flex;"><span>hermes -p freeai config set model.base_url https://api.apillmfree.com/v1
+</span></span><span style="display:flex;"><span>hermes -p freeai config set model.api_key none
+</span></span><span style="display:flex;"><span>hermes -p freeai config set model.api_mode chat_completions
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>hermes -p freeai config get model
+</span></span></code></pre></div><p>Alias opcional:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>cat &gt; ~/.local/bin/freeai <span style="color:#e6db74">&lt;&lt;&#39;EOF&#39;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">#!/bin/sh
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">exec hermes -p freeai &#34;$@&#34;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">EOF</span>
+</span></span><span style="display:flex;"><span>chmod +x ~/.local/bin/freeai
+</span></span></code></pre></div><p>Uso diario: <code>freeai</code> solo abre el chat con todas las herramientas.</p>
+<h2 id="3-prueba-one-shot">3. Prueba one-shot</h2>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>mkdir -p /tmp/freeai-test <span style="color:#f92672">&amp;&amp;</span> cd /tmp/freeai-test
+</span></span><span style="display:flex;"><span>cat &gt; prompt.txt <span style="color:#e6db74">&lt;&lt;&#39;EOF&#39;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">Tarea real, ejecutá herramientas, no expliques.
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">1. Creá prueba.txt con: FREEAI FUNCIONA
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">2. Exec cat prueba.txt &amp;&amp; sha256sum prueba.txt
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">EOF</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>timeout <span style="color:#ae81ff">400</span> hermes -p freeai chat -t <span style="color:#e6db74">&#34;file,terminal&#34;</span> <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  --query-file prompt.txt --oneshot --max-turns <span style="color:#ae81ff">10</span> --run-budget <span style="color:#ae81ff">380</span> -Q
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>cat prueba.txt   <span style="color:#75715e"># debe decir: FREEAI FUNCIONA</span>
+</span></span></code></pre></div><p>En mi máquina pasó a la primera, con el hash confirmado afuera del agente.</p>
+<h2 id="4-bonus-ai-horde-como-segunda-salida-uncensored-con-cola">4. Bonus: AI Horde como segunda salida (uncensored con cola)</h2>
+<p>AI Horde ahora tiene frente OpenAI-compatible oficial — <code>https://oai.aihorde.net/v1</code> — con tool calls nativos: ya no hace falta emularlos en un script como en mi post viejo de <code>horde.py</code>. Key anónima <code>0000000000</code> o gratis con cuenta en <a href="https://stablehorde.net/register">https://stablehorde.net/register</a> (acepta seudónimo, ni falta GitHub).</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>hermes profile create horde
+</span></span><span style="display:flex;"><span>hermes -p horde config set model.provider custom
+</span></span><span style="display:flex;"><span>hermes -p horde config set model.base_url https://oai.aihorde.net/v1
+</span></span><span style="display:flex;"><span>hermes -p horde config set model.api_key <span style="color:#e6db74">&#34;0000000000&#34;</span>   <span style="color:#75715e"># si despues el config muestra api_key: 0, agregar comillas a mano (ver seccion 5)</span>
+</span></span><span style="display:flex;"><span>hermes -p horde config set model.api_mode chat_completions
+</span></span><span style="display:flex;"><span>hermes -p horde config set model.default <span style="color:#e6db74">&#34;koboldcpp/gemma-4-12B-it&#34;</span>   <span style="color:#75715e"># el único rápido y fiable con tools</span>
+</span></span></code></pre></div><p>Modelos uncensored del swarm: <code>curl -s https://oai.aihorde.net/v1/models | jq -r '.data[].id'</code> y buscar <code>heretic</code>/<code>uncensored</code>/<code>abliterated</code>. Realidad medida hoy:</p>
+<table>
+	<thead>
+			<tr>
+					<th>modelo</th>
+					<th>tool calls</th>
+					<th>latencia</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td>gemma-4-12B-it (censurado)</td>
+					<td>limpio</td>
+					<td>7 s</td>
+			</tr>
+			<tr>
+					<td>RPBizkit-Gemma4-v2-26B-A4B (RP)</td>
+					<td>a veces divaga</td>
+					<td>10-15 s</td>
+			</tr>
+			<tr>
+					<td>Gemma-4-E4B-Uncensored-HauhauCS-Q2</td>
+					<td>emite `&lt;</td>
+					<td>tool_call&gt;` como texto</td>
+			</tr>
+			<tr>
+					<td>Stheno-8B, mini-magnum-12b</td>
+					<td>no invoca herramientas</td>
+					<td>—</td>
+			</tr>
+	</tbody>
+</table>
+<p>Moraleja: un modelo grande con el chat template equivocado del worker no es agente, no importa cuántos parámetros tenga. En Horde cada turno es cola + worker ajeno (40-90 s); para un agente de uso diario, <code>free-ai</code> gana.</p>
+<h2 id="5-trampas-conocidas">5. Trampas conocidas</h2>
+<ul>
+<li>YAML come ceros: <code>config set model.api_key 0000000000</code> guarda el entero <code>0</code> → 401 del Horde. Editar el config a mano con comillas: <code>api_key: &quot;0000000000&quot;</code>.</li>
+<li>El endpoint viejo <code>aihorde.net/api/v2/generate/text/async</code> pide la key en el <strong>header</strong> <code>apikey</code>, no en el body (403 si va en el body).</li>
+<li>Con modelos chicos, menos herramientas es mejor: <code>hermes -p horde tools disable clarify delegation cronjob computer_use image_gen tts</code> evita que invoquen tools raras con argumentos vacíos.</li>
+<li><code>--run-budget</code> generoso: cada tool call es un turno completo.</li>
+</ul>
+<h2 id="6-seguridad">6. Seguridad</h2>
+<p>Uncensored significa que el modelo no te frena; el que te frena tenés que ser vos. <code>approvals.mode: off</code> con un modelo que alucina comandos es una mala dupla — probá en <code>/tmp</code> o dejá las aprobaciones activas. Y recordá: todo lo que tipeás lo ve el que sirve el modelo.</p>
+
+  </div>
+  <section class="comments" aria-label="Comentarios">
+  <h2>Comentarios</h2>
+  <script src="https://giscus.app/client.js"
+    data-repo="imlauera/giscus"
+    data-repo-id="R_kgDOV5a80w"
+    data-category="General"
+    data-category-id="DIC_kwDOV5a8084DL1K7"
+    data-mapping="pathname"
+    data-strict="0"
+    data-reactions-enabled="1"
+    data-emit-metadata="0"
+    data-input-position="bottom"
+    data-theme="preferred_color_scheme"
+    data-lang="es"
+    crossorigin="anonymous"
+    async>
+  </script>
+</section>
+</article>
+
+  </main>
+  <footer class="site-footer">
+  <a href="/acerca/">acerca</a> · <a href="/servicios/">servicios</a> ·
+  <a href="/index.xml">rss</a> · 
+  <a href="https://github.com/imlauera/">github</a>
+</footer>
+
+  
+  <script src="/js/tts-reader.js" defer></script>
+  
+  
+</body>
+</html>
