@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Agente LLM gratis en un Moto G4 con Android 7: Termux &#43; Debian &#43; gptme &#43; freegpt.party · Imlauer</title>
+  <meta name="description" content="imlauerandres [at] gmail.com">
+  <link rel="canonical" href="https://imlauera.github.io/agente-gptme-android7-motog4/">
+  <link rel="alternate" type="application/rss+xml" href="https://imlauera.github.io/index.xml" title="Imlauer">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="site-header">
+  <a class="site-title" href="/">Imlauer</a>
+</header>
+
+  <main>
+    
+<article class="post">
+  <h1>Agente LLM gratis en un Moto G4 con Android 7: Termux &#43; Debian &#43; gptme &#43; freegpt.party</h1>
+  <p class="meta">
+    <time datetime="2026-12-18">2026-12-18</time>
+    <span class="tags"> · <a href="/tags/gptme/">gptme</a>, <a href="/tags/freegpt/">freegpt</a>, <a href="/tags/qwen/">qwen</a>, <a href="/tags/ai/">ai</a>, <a href="/tags/android/">android</a>, <a href="/tags/termux/">termux</a>, <a href="/tags/motog4/">motog4</a></span>
+  </p>
+  
+  
+    
+    
+      
+        
+      
+    
+  
+  
+  
+  
+    
+      
+    
+  
+  
+  
+  
+    
+  
+  
+  
+  
+  
+  
+  <section class="tts-reader" data-tts-reader>
+  <p class="audio-label">Leer en voz alta (navegador)</p>
+  <div class="tts-controls">
+    <button type="button" data-tts-play>Leer</button>
+    <button type="button" data-tts-pause disabled>Pausar</button>
+    <button type="button" data-tts-stop disabled>Detener</button>
+    <label class="tts-rate">Velocidad
+      <input type="range" min="0.75" max="2" step="0.05" value="1" data-tts-rate>
+      <span data-tts-rate-value>1.00x</span>
+    </label>
+    <label class="tts-voice">Voz
+      <select data-tts-voice></select>
+    </label>
+  </div>
+  <p class="audio-meta" data-tts-status>Listo para leer.</p>
+  <p class="audio-meta">Usa la voz del navegador (Web Speech API). Para descargar MP3, usá el reproductor/descarga cuando esté disponible.</p>
+</section>
+
+  <div class="content">
+    <p>Un agente que ejecuta comandos, edita archivos y automatiza el teléfono, corriendo <strong>en el teléfono</strong> (un Moto G4 de 2016 con Android 7.0 y 2 GB de RAM), con cerebro gratis vía <a href="https://freegpt.party">freegpt.party</a> (Qwen3.8 Flash). Solo comandos y las trampas reales que encontré.</p>
+<p>Contexto del celu: Moto G4 &ldquo;athene&rdquo;, Android 7.0 (API 24), CPU <strong>armeabi-v7a de 32 bits</strong>, 2 GB RAM, ~10 GB de /data llenos, rooteado con Magisk. Teléfonos modernos con más RAM y Android 8+: el mismo camino funciona más fácil.</p>
+<hr>
+<h2 id="1-qué-no-funciona-ahorrátelo">1. Qué NO funciona (ahorrátelo)</h2>
+<p>Lo probé todo antes de dar con la receta:</p>
+<table>
+	<thead>
+			<tr>
+					<th>Idea</th>
+					<th>Resultado</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td><strong>Hermes Agent / Claude Code / agentes Python pesados nativos en Termux</strong></td>
+					<td>Muerto: <code>pip</code> falla en <code>psutil</code> (&ldquo;platform android is not supported&rdquo;) y en <code>jiter</code>/<code>pydantic-core</code> (Rust sin soporte Android)</td>
+			</tr>
+			<tr>
+					<td><strong>Tailscale para acceder de remota</strong></td>
+					<td>La app actual exige Android 8+; las viejas ya no loguean</td>
+			</tr>
+			<tr>
+					<td><strong>aider</strong> (otro agente de moda)</td>
+					<td>Pine <code>numpy==1.24.3</code>, que no compila en Python 3.13: deadlock</td>
+			</tr>
+			<tr>
+					<td><strong>Compilar numpy/tiktoken con pip en el celu</strong></td>
+					<td>Tarde absurda o falla; siempre instalar esos desde <code>apt</code> de Debian</td>
+			</tr>
+	</tbody>
+</table>
+<p>La clave que desbloquea todo: <strong>dentro de <code>proot-distro</code> corre un Debian real (glibc)</strong>, y ahí <code>pip</code> encuentra ruedas precompiladas <code>manylinux armv7</code> hasta para <code>jiter</code> y <code>pydantic-core</code>. En Termux puro no existen; en Debian embebido sí.</p>
+<hr>
+<h2 id="2-arquitectura">2. Arquitectura</h2>
+<pre tabindex="0"><code>[Término de chat: gptme]                &lt;- el agente (Python, herramientas shell)
+   |  OPENAI_BASE_URL=http://127.0.0.1:9655/v1
+[proxy freegpt-party en Node de Termux] &lt;- mismo server.js del tutorial de Hermes
+   |  https://llm.tinygrad.win
+[Qwen3.8-Flash-Next gratis]
+</code></pre><p><code>proot</code> <strong>no aísla la red</strong>: el <code>localhost</code> de Debian es el de Android, así que el agente ve el proxy sin tuning.</p>
+<p>El cerebro es el mismo proxy del <a href="/hermes-freegpt-party-tutorial/">tutorial de Hermes + freegpt.party</a> — solo que ahora en vez de Hermes usamos <strong>gptme</strong>, que es mucho más liviano.</p>
+<hr>
+<h2 id="3-termux-y-node-el-proxy-primero">3. Termux y Node (el proxy primero)</h2>
+<p>Instalá <strong>Termux desde F-Droid</strong> (el de Play Google está muerto). Dándole permisos de storage:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span><span style="color:#75715e"># desde una PC con adb, sin tocar la pantalla</span>
+</span></span><span style="display:flex;"><span>adb connect IP-DEL-CELU:5555
+</span></span><span style="display:flex;"><span>adb shell pm grant com.termux android.permission.READ_EXTERNAL_STORAGE
+</span></span><span style="display:flex;"><span>adb shell pm grant com.termux android.permission.WRITE_EXTERNAL_STORAGE
+</span></span></code></pre></div><p>En Termux:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>pkg install nodejs curl
+</span></span><span style="display:flex;"><span>mkdir -p ~/freegpt-proxy <span style="color:#f92672">&amp;&amp;</span> cd ~/freegpt-proxy
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># copiar acá el server.js del tutorial de Hermes (ver sección 5 por el fix obligatorio)</span>
+</span></span><span style="display:flex;"><span>nohup node server.js &gt; ~/freegpt-proxy/proxy.log 2&gt;&amp;<span style="color:#ae81ff">1</span> &amp;
+</span></span><span style="display:flex;"><span>curl -s http://127.0.0.1:9655/readyz   <span style="color:#75715e"># -&gt; {&#34;ready&#34;:true,...}</span>
+</span></span></code></pre></div><hr>
+<h2 id="4-debian-dentro-de-termux">4. Debian dentro de Termux</h2>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>pkg install proot-distro
+</span></span><span style="display:flex;"><span>proot-distro install debian
+</span></span></code></pre></div><p>Trampa: <strong>proot-distro 5.x cambió las rutas</strong> — el rootfs está en <code>$PREFIX/var/lib/proot-distro/containers/debian/rootfs</code> y el viejo prefijo <code>/rootfs</code> ya no existe dentro del guest. Lo que sí está montado adentro es <code>/sdcard</code> (escribible), que es tu canal de archivos.</p>
+<p>Segunda trampa (la que más me costó): con el kernel 3.10 de Android 7, proot crashea al tiro (<code>assertion IS_IN_SYSENTER failed</code>). Solution, <strong>siempre</strong>:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>export PROOT_NO_SECCOMP<span style="color:#f92672">=</span><span style="color:#ae81ff">1</span>
+</span></span><span style="display:flex;"><span>proot-distro login debian -- &lt;comando&gt;
+</span></span></code></pre></div><hr>
+<h2 id="5-el-fix-que-el-upstream-de-freegpt-exige">5. El fix que el upstream de freegpt exige</h2>
+<p>Dato nuevo: <code>llm.tinygrad.win</code> ahora rechaza con <code>RuntimeError: System message must be at the beginning.</code> cualquier request que tenga system messages fuera de la cabeza. Los agentes con herramientas (gptme y compañía) mandan system messages extra a mitad de conversación, así que <strong>el proxy tiene que reescribir los mensajes</strong>. Agregar en <code>server.js</code>, justo después del <code>if (payload.stream_options) delete payload.stream_options;</code>:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-js" data-lang="js"><span style="display:flex;"><span>    <span style="color:#66d9ef">if</span> (Array.<span style="color:#a6e22e">isArray</span>(<span style="color:#a6e22e">payload</span>.<span style="color:#a6e22e">messages</span>)) {
+</span></span><span style="display:flex;"><span>      <span style="color:#66d9ef">let</span> <span style="color:#a6e22e">seenSystem</span> <span style="color:#f92672">=</span> <span style="color:#66d9ef">false</span>;
+</span></span><span style="display:flex;"><span>      <span style="color:#a6e22e">payload</span>.<span style="color:#a6e22e">messages</span> <span style="color:#f92672">=</span> <span style="color:#a6e22e">payload</span>.<span style="color:#a6e22e">messages</span>.<span style="color:#a6e22e">map</span>((<span style="color:#a6e22e">m</span>) =&gt; {
+</span></span><span style="display:flex;"><span>        <span style="color:#66d9ef">if</span> (<span style="color:#a6e22e">m</span> <span style="color:#f92672">&amp;&amp;</span> <span style="color:#a6e22e">m</span>.<span style="color:#a6e22e">role</span> <span style="color:#f92672">===</span> <span style="color:#e6db74">&#39;system&#39;</span>) {
+</span></span><span style="display:flex;"><span>          <span style="color:#66d9ef">if</span> (<span style="color:#f92672">!</span><span style="color:#a6e22e">seenSystem</span>) { <span style="color:#a6e22e">seenSystem</span> <span style="color:#f92672">=</span> <span style="color:#66d9ef">true</span>; <span style="color:#66d9ef">return</span> <span style="color:#a6e22e">m</span>; }
+</span></span><span style="display:flex;"><span>          <span style="color:#66d9ef">return</span> { <span style="color:#a6e22e">role</span><span style="color:#f92672">:</span> <span style="color:#e6db74">&#39;user&#39;</span>, <span style="color:#a6e22e">content</span><span style="color:#f92672">:</span> <span style="color:#e6db74">&#39;[nota del sistema] &#39;</span> <span style="color:#f92672">+</span> (<span style="color:#66d9ef">typeof</span> <span style="color:#a6e22e">m</span>.<span style="color:#a6e22e">content</span> <span style="color:#f92672">===</span> <span style="color:#e6db74">&#39;string&#39;</span> <span style="color:#f92672">?</span> <span style="color:#a6e22e">m</span>.<span style="color:#a6e22e">content</span> <span style="color:#f92672">:</span> <span style="color:#a6e22e">JSON</span>.<span style="color:#a6e22e">stringify</span>(<span style="color:#a6e22e">m</span>.<span style="color:#a6e22e">content</span>)) };
+</span></span><span style="display:flex;"><span>        }
+</span></span><span style="display:flex;"><span>        <span style="color:#66d9ef">return</span> <span style="color:#a6e22e">m</span>;
+</span></span><span style="display:flex;"><span>      });
+</span></span><span style="display:flex;"><span>      <span style="color:#66d9ef">const</span> <span style="color:#a6e22e">firstSys</span> <span style="color:#f92672">=</span> <span style="color:#a6e22e">payload</span>.<span style="color:#a6e22e">messages</span>.<span style="color:#a6e22e">findIndex</span>((<span style="color:#a6e22e">m</span>) =&gt; <span style="color:#a6e22e">m</span> <span style="color:#f92672">&amp;&amp;</span> <span style="color:#a6e22e">m</span>.<span style="color:#a6e22e">role</span> <span style="color:#f92672">===</span> <span style="color:#e6db74">&#39;system&#39;</span>);
+</span></span><span style="display:flex;"><span>      <span style="color:#66d9ef">if</span> (<span style="color:#a6e22e">firstSys</span> <span style="color:#f92672">&gt;</span> <span style="color:#ae81ff">0</span>) {
+</span></span><span style="display:flex;"><span>        <span style="color:#a6e22e">payload</span>.<span style="color:#a6e22e">messages</span>.<span style="color:#a6e22e">unshift</span>(<span style="color:#a6e22e">payload</span>.<span style="color:#a6e22e">messages</span>.<span style="color:#a6e22e">splice</span>(<span style="color:#a6e22e">firstSys</span>, <span style="color:#ae81ff">1</span>)[<span style="color:#ae81ff">0</span>]);
+</span></span><span style="display:flex;"><span>      }
+</span></span><span style="display:flex;"><span>    }
+</span></span></code></pre></div><p>Y para que el proxy nunca muera a mitad de un stream:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-js" data-lang="js"><span style="display:flex;"><span><span style="color:#a6e22e">process</span>.<span style="color:#a6e22e">on</span>(<span style="color:#e6db74">&#39;uncaughtException&#39;</span>, (<span style="color:#a6e22e">e</span>) =&gt; <span style="color:#a6e22e">log</span>(<span style="color:#e6db74">&#39;uncaught:&#39;</span>, <span style="color:#a6e22e">e</span> <span style="color:#f92672">&amp;&amp;</span> <span style="color:#a6e22e">e</span>.<span style="color:#a6e22e">message</span>));
+</span></span><span style="display:flex;"><span><span style="color:#a6e22e">process</span>.<span style="color:#a6e22e">on</span>(<span style="color:#e6db74">&#39;unhandledRejection&#39;</span>, (<span style="color:#a6e22e">e</span>) =&gt; <span style="color:#a6e22e">log</span>(<span style="color:#e6db74">&#39;unhandled:&#39;</span>, <span style="color:#a6e22e">e</span> <span style="color:#f92672">&amp;&amp;</span> <span style="color:#a6e22e">e</span>.<span style="color:#a6e22e">message</span>));
+</span></span></code></pre></div><p>Con este fix el Hermes del celu también vuelve a ser jugable en el futuro (aunque sigue sin instalarse nativo).</p>
+<hr>
+<h2 id="6-gptme-en-debian-sin-compilar-nada">6. gptme en Debian (sin compilar NADA)</h2>
+<p>El truco: <code>--system-site-packages</code> para que pip use los paquetes Python ya compilados de Debian y no intente construir numpy/Rust:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>export DEBIAN_FRONTEND<span style="color:#f92672">=</span>noninteractive
+</span></span><span style="display:flex;"><span>apt-get update -y
+</span></span><span style="display:flex;"><span>apt-get install -y --no-install-recommends <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  python3 python3-pip python3-venv python3-dev build-essential <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  libffi-dev pkg-config curl <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  python3-numpy python3-scipy python3-tiktoken python3-cffi <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  python3-pil python3-magic python3-pexpect
+</span></span><span style="display:flex;"><span>python3 -m venv --system-site-packages /opt/agent
+</span></span><span style="display:flex;"><span>/opt/agent/bin/pip install -U pip
+</span></span><span style="display:flex;"><span>/opt/agent/bin/pip install --no-cache-dir gptme
+</span></span></code></pre></div><p>Dentro de Debian, la carpeta del agente se llama igual que en cualquier Linux: <code>gptme</code>.</p>
+<hr>
+<h2 id="7-configurar-gptme-con-el-proxy">7. Configurar gptme con el proxy</h2>
+<p>gptme tiene un provider <code>local</code> para endpoints OpenAI-compat, pero lee <code>OPENAI_BASE_URL</code> (no <code>LOCAL_API_BASE</code>) y el modelo tiene que ser <strong>el nombre exacto</strong> que acepta el upstream, con el prefijo del provider:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>export OPENAI_BASE_URL<span style="color:#f92672">=</span>http://127.0.0.1:9655/v1 OPENAI_API_KEY<span style="color:#f92672">=</span>***
+</span></span><span style="display:flex;"><span>gptme -m <span style="color:#e6db74">&#34;local/qwen/Qwen3.8-Flash-Next&#34;</span> -n <span style="color:#e6db74">&#34;responde exactamente: AGENTE OPERATIVO&#34;</span>
+</span></span></code></pre></div><p><code>-n</code> es non-interactive (implica no pedir confirmación). En interactivo: <code>/exit</code> para salir.</p>
+<hr>
+<h2 id="8-el-comando-agente-un-toque-sin-root">8. El comando <code>agente</code> (un toque, sin root)</h2>
+<p>Dos scripts. Uno <strong>dentro de Debian</strong> (<code>/sdcard/agente-guest.sh</code>):</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span><span style="color:#75715e">#!/bin/bash
+</span></span></span><span style="display:flex;"><span>export OPENAI_BASE_URL<span style="color:#f92672">=</span>http://127.0.0.1:9655/v1 OPENAI_API_KEY<span style="color:#f92672">=</span>***
+</span></span><span style="display:flex;"><span>exec /opt/agent/bin/gptme -m <span style="color:#e6db74">&#34;local/qwen/Qwen3.8-Flash-Next&#34;</span> -y <span style="color:#e6db74">&#34;</span>$@<span style="color:#e6db74">&#34;</span>
+</span></span></code></pre></div><p>Uno <strong>en Termux</strong> (<code>~/bin/agente</code>&hellip; ojo trampa: el PATH de Termux no siempre ve <code>~/bin</code>; va en <code>$PREFIX/bin</code> Y <strong>copiado desde el propio Termux</strong>, nunca con <code>su cp</code> desde adb — si lo copia root, SELinux le niega la ejecución y te vuelve loco con &ldquo;Permission denied&rdquo;):</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span><span style="color:#75715e">#!/data/data/com.termux/files/usr/bin/bash
+</span></span></span><span style="display:flex;"><span>export PROOT_NO_SECCOMP<span style="color:#f92672">=</span><span style="color:#ae81ff">1</span>
+</span></span><span style="display:flex;"><span>curl -s --max-time <span style="color:#ae81ff">3</span> http://127.0.0.1:9655/readyz &gt;/dev/null 2&gt;&amp;<span style="color:#ae81ff">1</span> <span style="color:#f92672">||</span> <span style="color:#f92672">{</span>
+</span></span><span style="display:flex;"><span>  cd ~/freegpt-proxy <span style="color:#f92672">&amp;&amp;</span> nohup node server.js &gt; ~/freegpt-proxy/proxy.log 2&gt;&amp;<span style="color:#ae81ff">1</span> &amp;
+</span></span><span style="display:flex;"><span>  sleep <span style="color:#ae81ff">3</span>
+</span></span><span style="display:flex;"><span><span style="color:#f92672">}</span>
+</span></span><span style="display:flex;"><span>exec proot-distro login debian -- bash /sdcard/agente-guest.sh <span style="color:#e6db74">&#34;</span>$@<span style="color:#e6db74">&#34;</span>
+</span></span></code></pre></div><p>Uso diario:</p>
+<pre tabindex="0"><code>agente                        # chat interactivo
+agente -n &#34;orden corta&#34;       # una respuesta, no interactivo
+</code></pre><p>Si el celu se reinicia no hay que hacer nada: el comando levanta el proxy solo. <strong>No usar <code>su</code> para abrirlo</strong>: el shell root de Android no tiene PATH de Termux. Si una tarea necesita root, Magisk pregunta (con Magisk se puede dejar el permiso permanente a Termux para que ni pregunte).</p>
+<hr>
+<h2 id="9-prueba-de-fuego-que-se-instale-newpipe-solo">9. Prueba de fuego: que se instale NewPipe solo</h2>
+<p>Le tiré esta orden al agente (sin darle pistas):</p>
+<blockquote>
+<p>Instalá NewPipe en este celular: detectá el hardware, bajá el APK que corresponde y instalalo.</p>
+</blockquote>
+<p>Qué hizo, solo, en cadena de herramientas:</p>
+<ol>
+<li><code>getprop ro.product.cpu.abi</code> → <code>armeabi-v7a</code>; <code>getprop ro.build.version.release</code> → <code>7.0</code></li>
+<li>Consultó los releases de TeamNewPipe en GitHub, eligió el APK para 32 bits, lo descargó con curl a <code>/sdcard/Download/</code> (17 MB)</li>
+<li>Intentó <code>su -c 'pm install -r ...'</code> → <code>Error: java.lang.NullPointerException</code> en todas las variantes</li>
+</ol>
+<p>Ese NPE es un capricho de Android 7: <code>pm install</code> tirado desde el contexto root de Magisk revienta. Lo instalé yo desde adb (contexto shell, que sí funciona) y quedó: <code>Success</code>, <code>package:org.schabi.newpipe</code>.</p>
+<p>Veredicto: el agente detecta hardware, decide, descarga y reintenta — la cadena de razonamiento + herramientas funcionó completa con un modelo gratis en un teléfono de 2016.</p>
+<hr>
+<h2 id="10-trampas-varias-adb-y-shell">10. Trampas varias (adb y shell)</h2>
+<p>Para manejar el Termux del celu desde una PC sin tocar la pantalla:</p>
+<ul>
+<li><code>adb connect IP:5555</code> (se cae seguido, reconectar).</li>
+<li>Foco primero: <code>adb shell am start -n com.termux/.app.TermuxActivity</code> (en Android 7 es <code>am start</code>, <strong>no</strong> <code>am start-activity</code>).</li>
+<li>Tipear: <code>adb shell input text 'bash%s/sdcard/x.sh'</code> → <code>%s</code> es espacio, <strong>nunca <code>%20</code></strong> (lo escribe literal).</li>
+<li>Nunca <code>&gt; &amp; |</code> dentro de <code>input text</code>: los interpreta el shell del celu. Redirecciones siempre adentro del script.</li>
+<li><code>su -c 'cmd1; cmd2'</code> por adb: adb rompe las comillas y <strong>solo cmd1 corre como root</strong>. Una orden por <code>su -c</code>, o meté un script.</li>
+<li><code>chmod</code> a veces falla en <code>/data/local/tmp</code> incluso como root (SELinux): usar <code>cat archivo &gt; destino</code>.</li>
+<li>Logs y scripts siempre por <code>/sdcard</code> como único canal entre Android, Termux, Debian y la PC.</li>
+</ul>
+<hr>
+<h2 id="11-estado-final-2026-12-18">11. Estado final (2026-12-18)</h2>
+<ul>
+<li>Moto G4 / Android 7 / Magisk: <code>agente</code> en Termux = chat + ejecución de comandos con root silencioso.</li>
+<li>Proxy Node con fix de system-messages corriendo con nohup (autostart por el propio launcher).</li>
+<li>NewPipe 0.29.3 instalado.</li>
+<li>gptme 0.24.1 + llm + llm-console en <code>/opt/agent</code> dentro de Debian 13 armhf (python 3.13).</li>
+<li>Todo persiste al reinicio. Lo único que no sobrevive es la sesión de adb con la PC.</li>
+</ul>
+<p>Modelo: <code>qwen/Qwen3.8-Flash-Next</code> con tool calling, gratis, desde un teléfono de 2016. Para 2026 me parece un chiste muy bueno.</p>
+
+  </div>
+  <section class="comments" aria-label="Comentarios">
+  <h2>Comentarios</h2>
+  <script src="https://giscus.app/client.js"
+    data-repo="imlauera/giscus"
+    data-repo-id="R_kgDOV5a80w"
+    data-category="General"
+    data-category-id="DIC_kwDOV5a8084DL1K7"
+    data-mapping="pathname"
+    data-strict="0"
+    data-reactions-enabled="1"
+    data-emit-metadata="0"
+    data-input-position="bottom"
+    data-theme="preferred_color_scheme"
+    data-lang="es"
+    crossorigin="anonymous"
+    async>
+  </script>
+</section>
+</article>
+
+  </main>
+  <footer class="site-footer">
+  <a href="/acerca/">acerca</a> · <a href="/servicios/">servicios</a> ·
+  <a href="/index.xml">rss</a> · 
+  <a href="https://github.com/imlauera/">github</a>
+</footer>
+
+  
+  <script src="/js/tts-reader.js" defer></script>
+  
+  
+</body>
+</html>
