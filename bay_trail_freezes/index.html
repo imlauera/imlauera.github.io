@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Mi Acer con Bay Trail se trababa sin dejar rastro: la cura fueron 3 parámetros de kernel · Imlauer</title>
+  <meta name="description" content="imlauerandres [at] gmail.com">
+  <link rel="canonical" href="https://imlauera.github.io/bay_trail_freezes/">
+  <link rel="alternate" type="application/rss+xml" href="https://imlauera.github.io/index.xml" title="Imlauer">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="site-header">
+  <a class="site-title" href="/">Imlauer</a>
+</header>
+
+  <main>
+    
+<article class="post">
+  <h1>Mi Acer con Bay Trail se trababa sin dejar rastro: la cura fueron 3 parámetros de kernel</h1>
+  <p class="meta">
+    <time datetime="2026-12-19">2026-12-19</time>
+    <span class="tags"> · <a href="/tags/arch/">arch</a>, <a href="/tags/linux/">linux</a>, <a href="/tags/bay-trail/">bay-trail</a>, <a href="/tags/hardware/">hardware</a>, <a href="/tags/falkon/">falkon</a></span>
+  </p>
+  
+  
+    
+    
+      
+        
+      
+    
+  
+  
+  
+  
+    
+      
+    
+  
+  
+  
+  
+    
+  
+  
+  
+  
+  
+  
+  <section class="tts-reader" data-tts-reader>
+  <p class="audio-label">Leer en voz alta (navegador)</p>
+  <div class="tts-controls">
+    <button type="button" data-tts-play>Leer</button>
+    <button type="button" data-tts-pause disabled>Pausar</button>
+    <button type="button" data-tts-stop disabled>Detener</button>
+    <label class="tts-rate">Velocidad
+      <input type="range" min="0.75" max="2" step="0.05" value="1" data-tts-rate>
+      <span data-tts-rate-value>1.00x</span>
+    </label>
+    <label class="tts-voice">Voz
+      <select data-tts-voice></select>
+    </label>
+  </div>
+  <p class="audio-meta" data-tts-status>Listo para leer.</p>
+  <p class="audio-meta">Usa la voz del navegador (Web Speech API). Para descargar MP3, usá el reproductor/descarga cuando esté disponible.</p>
+</section>
+
+  <div class="content">
+    <p>La netbook (Acer Aspire ES1-311, Pentium N3540, la misma de <a href="/gentoo_distcc_falkon_eglfs/">Gentoo</a>)
+se congelaba de la nada: pantalla muerta, ni el power button, cero huella en los logs.
+Desde la TTY firme; con video en el navegador, muerta. Días de forense con journalctl
+hasta dar con los culpables. Solo comandos y evidencia.</p>
+<h2 id="1-la-línea-de-tiempo-la-arma-last">1. La línea de tiempo la arma <code>last</code></h2>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>last -x reboot shutdown | head
+</span></span><span style="display:flex;"><span>journalctl --list-boots
+</span></span></code></pre></div><p>Las filas que terminan en <code>crash</code> son congelamientos: una por cada muerte.
+Después se compara el fin de cada boot con <code>journalctl -b N | tail -3</code>:
+si el log corta en seco, fue freeze duro; si termina con <code>Journal stopped</code>, fue apagado limpio.
+Esa distinción valió oro: más de un &ldquo;se trabó&rdquo; resultó ser otra cosa.</p>
+<h2 id="2-buscar-las-armas-humeantes-en-el-kernel-log-del-boot-muerto">2. Buscar las armas humeantes en el kernel log del boot muerto</h2>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>sudo journalctl -b -1 -k | grep -iE <span style="color:#e6db74">&#34;mce|hardware error|I/O error|thermal|throttl|watchdog|BUG|oops|hung task|i915|dma error|segfault|Call Trace&#34;</span>
+</span></span></code></pre></div><p>En cada boot que crasheó aparecía lo mismo, minutos antes de morir y solo con audio/video sonando:</p>
+<pre tabindex="0"><code>snd_hda_intel 0000:00:1b.0: stream 4 dma error: 0x08
+snd_hda_intel 0000:00:1b.0: stream 4 dma error: 0x28
+</code></pre><p>En uno de los boots que crasheó conté 82 de esas líneas.</p>
+<p>Y en los logs sanos: silencio. Eso correlaciona al motor DMA del audio con las muertes.</p>
+<h2 id="3-descartar-con-números-no-con-palpitares">3. Descartar con números, no con palpitares</h2>
+<ul>
+<li><strong>Temperatura</strong>: 62-64 °C con carga contra un crítico de 105 °C. Descartado.</li>
+<li><strong>Disco</strong>: <code>smartctl -a /dev/sda</code> → PASSED, 0 sectores reasignados/pendientes. Descartado.</li>
+<li><strong>RAM (parte)</strong>: memtester como root, 3 GB, sin FAIL:
+<code>sudo bash -c 'ulimit -l unlimited; memtester 3000M 3'</code> (ojo: sin <code>ulimit</code> se achica a 12 MB y &ldquo;aprueba&rdquo; nada).</li>
+<li><strong>Actualización de kernel culpable</strong>: el primer freeze era ANTERIOR a los upgrades. Descartado.</li>
+<li><strong>Periféricos</strong>: cero errores I2C/PS2 en los boots muertos. Descartado.</li>
+</ul>
+<h2 id="4-el-culpable-bay-trail-y-sus-estados-de-sueño">4. El culpable: Bay Trail y sus estados de sueño</h2>
+<p>Los Celeron/Pentium Bay Trail (N3540, N3710&hellip;) tienen una errata archiconocida en los
+estados C6 de ahorro de energía: el CPU entra, no vuelve, y el freeze es <strong>silencioso</strong>
+(por eso los logs no muestran nada). Se suma la GPU i915 de esa generación, que con
+video cicla estados de power-saving sin parar (en el log se ve como spam de
+<code>vgaarb: VGA decodes changed</code>). Y el audio HDA suspendiendo el DMA, que ya vimos.</p>
+<p>La cura, tres parámetros en <code>/etc/default/grub</code>:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>GRUB_CMDLINE_LINUX_DEFAULT<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;... intel_idle.max_cstate=1 i915.enable_dc=0 i915.enable_psr=0&#34;</span>
+</span></span></code></pre></div><ul>
+<li><code>intel_idle.max_cstate=1</code>: prohíbe los estados profundos del CPU (la errata).</li>
+<li><code>i915.enable_dc=0 i915.enable_psr=0</code>: apagan deep idle y self-refresh de la GPU.</li>
+</ul>
+<p>Y para el audio, <code>/etc/modprobe.d/snd-hda-intel.conf</code>:</p>
+<pre tabindex="0"><code>options snd_hda_intel power_save=0 power_save_controller=N
+</code></pre><div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>sudo grub-mkconfig -o /boot/grub/grub.cfg
+</span></span></code></pre></div><p>Verificar que haya entrado: <code>grep max_cstate /boot/grub/grub.cfg</code> y después del reboot, <code>cat /proc/cmdline</code>.</p>
+<p>Resultado: desde que están puestos, ni un solo congelamiento más. La contra:
+algo más de consumo y temperatura (56-58 °C de idle/uso, lejos del límite).</p>
+<h2 id="5-instrumentación-para-que-el-próximo-freeze-no-sea-a-ciegas">5. Instrumentación para que el próximo freeze no sea a ciegas</h2>
+<p>Por si acaso, quedó montado un arsenal que sobrevive a la muerte más violenta:</p>
+<ul>
+<li><strong>Watchdog hardware (iTCO)</strong> en <code>/etc/systemd/system.conf</code>: <code>RuntimeWatchdogSec=120</code>.
+Si el kernel se cuelga, la laptop se reinicia sola a los 2 minutos en vez de quedarse eternamente trabada.</li>
+<li><strong>Journal persistente</strong>: guarda todo hasta el último segundo vivo.</li>
+<li><strong>SysRq activo</strong> (<code>sysctl kernel.sysrq=1</code>): en plena traba, Alt+PrintScreen y R, S, U, B una por una.
+Si reacciona, cuelgue de software con traza; si hay silencio, lock hardware confirmado.</li>
+<li><strong>netconsole</strong>: los mensajes del kernel salen volando por UDP a otra PC en vivo
+(en kernels recientes se configura con configfs: <code>mkdir /sys/kernel/config/netconsole/link0</code>,
+y ojo que tcpdump es ciego al tráfico netpoll).</li>
+<li><strong>Logger de temperatura</strong> cada 30 s con un timer de systemd.</li>
+<li><strong>Coredumps activados</strong> (<code>Storage=external</code> en <code>/etc/systemd/coredump.conf</code> y
+<code>DefaultLimitCORE=infinity</code>): así una caída del navegador deja la traza de pila completa.</li>
+</ul>
+<h2 id="6-la-letra-chica">6. La letra chica</h2>
+<ul>
+<li>Un detalle traicionero: muchos &ldquo;se traba&rdquo; no eran la máquina sino <strong>Falkon</strong> muriéndose
+(SIGSEGV/SIGABRT en el journal, <code>coredumpctl list</code> plagado). La máquina seguía viva.
+Antes de maldecir al hardware, checa cómo terminó el boot con <code>last -x</code>.</li>
+<li>memtester cubre solo la RAM libre de userspace; la prueba definitiva es memtest86+
+toda una noche (entrada de GRUB con <code>memtest86+-efi</code>).</li>
+<li>Falta flash de BIOS (tengo la V1.07 de 2014; Acer publicó la 1.12 en 2018 corrigiendo KBC).</li>
+<li>Si tu Bay Trail hace exactamente lo que describe este post, aplicá los 3 parámetros
+y probá una semana antes de comprar hardware.</li>
+</ul>
+<h2 id="7-seguridad">7. Seguridad</h2>
+<p>Nada de esto toca datos ni expone servicios: son parámetros de kernel, un módulo de
+watchdog y logging local. El netconsole sí manda los logs por UDP a otra máquina del
+LAN sin cifrar — dejalo apuntando a una IP de tu red y nada más.</p>
+
+  </div>
+  <section class="comments" aria-label="Comentarios">
+  <h2>Comentarios</h2>
+  <script src="https://giscus.app/client.js"
+    data-repo="imlauera/giscus"
+    data-repo-id="R_kgDOV5a80w"
+    data-category="General"
+    data-category-id="DIC_kwDOV5a8084DL1K7"
+    data-mapping="pathname"
+    data-strict="0"
+    data-reactions-enabled="1"
+    data-emit-metadata="0"
+    data-input-position="bottom"
+    data-theme="preferred_color_scheme"
+    data-lang="es"
+    crossorigin="anonymous"
+    async>
+  </script>
+</section>
+</article>
+
+  </main>
+  <footer class="site-footer">
+  <a href="/acerca/">acerca</a> · <a href="/servicios/">servicios</a> ·
+  <a href="/index.xml">rss</a> · 
+  <a href="https://github.com/imlauera/">github</a>
+</footer>
+
+  
+  <script src="/js/tts-reader.js" defer></script>
+  
+  
+</body>
+</html>
