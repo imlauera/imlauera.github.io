@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Bloquear la publicidad de YouTube en Falkon sin WebExtensions: motor de filtros estilo uBlock · Imlauer</title>
+  <meta name="description" content="imlauerandres [at] gmail.com">
+  <link rel="canonical" href="https://imlauera.github.io/falkon-adblock-ublock/">
+  <link rel="alternate" type="application/rss+xml" href="https://imlauera.github.io/index.xml" title="Imlauer">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="site-header">
+  <a class="site-title" href="/">Imlauer</a>
+</header>
+
+  <main>
+    
+<article class="post">
+  <h1>Bloquear la publicidad de YouTube en Falkon sin WebExtensions: motor de filtros estilo uBlock</h1>
+  <p class="meta">
+    <time datetime="2026-12-21">2026-12-21</time>
+    <span class="tags"> · <a href="/tags/arch/">arch</a>, <a href="/tags/falkon/">falkon</a>, <a href="/tags/publicidad/">publicidad</a>, <a href="/tags/python/">python</a></span>
+  </p>
+  
+  
+    
+    
+      
+        
+      
+    
+  
+  
+  
+  
+    
+      
+    
+  
+  
+  
+  
+    
+  
+  
+  
+  
+  
+  
+  <section class="tts-reader" data-tts-reader>
+  <p class="audio-label">Leer en voz alta (navegador)</p>
+  <div class="tts-controls">
+    <button type="button" data-tts-play>Leer</button>
+    <button type="button" data-tts-pause disabled>Pausar</button>
+    <button type="button" data-tts-stop disabled>Detener</button>
+    <label class="tts-rate">Velocidad
+      <input type="range" min="0.75" max="2" step="0.05" value="1" data-tts-rate>
+      <span data-tts-rate-value>1.00x</span>
+    </label>
+    <label class="tts-voice">Voz
+      <select data-tts-voice></select>
+    </label>
+  </div>
+  <p class="audio-meta" data-tts-status>Listo para leer.</p>
+  <p class="audio-meta">Usa la voz del navegador (Web Speech API). Para descargar MP3, usá el reproductor/descarga cuando esté disponible.</p>
+</section>
+
+  <div class="content">
+    <h1 id="bloquear-la-publicidad-de-youtube-en-falkon-sin-webextensions">Bloquear la publicidad de YouTube en Falkon sin WebExtensions</h1>
+<p>Solo comandos.</p>
+<p>Falkon 26.12 usa QtWebEngine y <strong>no soporta WebExtensions</strong>: el componente de
+extensiones de Chromium no está portado (QTBUG-61676, abierto desde 2016). No
+existe uBlock Origin para Falkon y no va a existir mientras QtWebEngine no lo
+implemente. Su AdBlock interno viene con EasyList y eso <strong>no puede</strong> con los
+anuncios de YouTube: el aviso se sirve desde el mismo host y el mismo
+<code>&lt;video&gt;</code> que el contenido, así que no hay request que cortar.</p>
+<p>Lo que sí se puede implementar es el motor de uBlock: un parser de su sintaxis
+de filtros que consume <strong>las listas que mantiene uBlock</strong>. Así los arreglos de
+YouTube los aporta su mantenimiento, no código mío.</p>
+<h2 id="1-falkon-2612-qtwebengine-61401-pyside6-6121">1. Falkon 26.12, QtWebEngine 6.140.1, PySide6 6.12.1</h2>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>pacman -Qs <span style="color:#e6db74">&#39;falkon|qt6-webengine&#39;</span> | grep -E <span style="color:#e6db74">&#39;local&#39;</span>
+</span></span><span style="display:flex;"><span>pacman -S --noconfirm pyside6        <span style="color:#75715e"># PyFalkon enlaza contra libpyside6.abi3.so.6.12</span>
+</span></span><span style="display:flex;"><span>mkdir -p ~/.local/share/falkon/plugins/ytadblock/lists
+</span></span></code></pre></div><p>Sin <code>pyside6</code> el plugin no carga y el error es silencioso.</p>
+<h2 id="2-bajar-las-listas">2. Bajar las listas</h2>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>cd ~/.local/share/falkon/plugins/ytadblock/lists
+</span></span><span style="display:flex;"><span>curl -sL -O https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/filters/filters.txt
+</span></span><span style="display:flex;"><span>mv filters.txt ublock-filters.txt
+</span></span><span style="display:flex;"><span>curl -sL -O https://easylist-downloads.adblockplus.org/easylist.txt
+</span></span><span style="display:flex;"><span>wc -l *.txt
+</span></span></code></pre></div><table>
+	<thead>
+			<tr>
+					<th>lista</th>
+					<th>líneas</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td>ublock-filters.txt</td>
+					<td>10495</td>
+			</tr>
+			<tr>
+					<td>easylist.txt</td>
+					<td>84057</td>
+			</tr>
+	</tbody>
+</table>
+<p>Para actualizar: <code>rm cache.pkl</code> y volver a bajar. El parseo tarda ~18 s la
+primera vez; después carga del cache en menos de 0,1 s.</p>
+<h2 id="3-qué-hay-que-soportar-de-la-sintaxis">3. Qué hay que soportar de la sintaxis</h2>
+<p>Medido sobre las 89.702 reglas parseadas:</p>
+<table>
+	<thead>
+			<tr>
+					<th>tipo</th>
+					<th>reglas</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td>red</td>
+					<td>60561</td>
+			</tr>
+			<tr>
+					<td>cosmética</td>
+					<td>26467</td>
+			</tr>
+			<tr>
+					<td>scriptlets (<code>##+js(...)</code>)</td>
+					<td>2372</td>
+			</tr>
+			<tr>
+					<td>no soportado</td>
+					<td>302</td>
+			</tr>
+	</tbody>
+</table>
+<p>El subconjunto que importa: <code>||host^/ruta*</code>, <code>@@excepciones</code>, <code>$domain=</code>,
+<code>$important</code>, <code>1p/3p</code>, tipos de recurso, <code>##selector</code>, <code>#@#</code>, y los scriptlets
+<code>set</code>, <code>json-prune</code>, <code>json-prune-fetch-response</code>, <code>replace-response</code>,
+<code>trusted-replace-xhr-response</code>, <code>trusted-rpfr</code>.</p>
+<p>Los scriptlets que uBlock usa contra YouTube, textual de su lista:</p>
+<pre tabindex="0"><code>www.youtube.com##+js(set, ytInitialPlayerResponse.adSlots, undefined)
+m.youtube.com,...##+js(json-prune, playerResponse.adPlacements playerResponse.playerAds ...)
+||www.youtube.com/youtubei/v1/player?$xhr,1p,replace=/&#34;adPlacements&#34;/&#34;no_ads&#34;/
+||googlevideo.com/initplayback?source=youtube&amp;*c=TVHTML5&amp;*oad=$xhr,domain=youtube.com
+</code></pre><h2 id="4-dónde-se-inyecta-acá-se-cae-todo-el-mundo">4. Dónde se inyecta (acá se cae todo el mundo)</h2>
+<p>El plugin (<code>PyFalkon</code>) inserta un <code>QWebEngineScript</code> en el perfil:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span>script <span style="color:#f92672">=</span> QWebEngineScript()
+</span></span><span style="display:flex;"><span>script<span style="color:#f92672">.</span>setName(<span style="color:#e6db74">&#34;ytadblock&#34;</span>)
+</span></span><span style="display:flex;"><span>script<span style="color:#f92672">.</span>setSourceCode(injection)
+</span></span><span style="display:flex;"><span>script<span style="color:#f92672">.</span>setInjectionPoint(QWebEngineScript<span style="color:#f92672">.</span>InjectionPoint<span style="color:#f92672">.</span>DocumentCreation)
+</span></span><span style="display:flex;"><span>script<span style="color:#f92672">.</span>setWorldId(QWebEngineScript<span style="color:#f92672">.</span>ScriptWorldId<span style="color:#f92672">.</span>MainWorld)
+</span></span><span style="display:flex;"><span>script<span style="color:#f92672">.</span>setRunsOnSubFrames(<span style="color:#66d9ef">True</span>)
+</span></span><span style="display:flex;"><span>Falkon<span style="color:#f92672">.</span>MainApplication<span style="color:#f92672">.</span>instance()<span style="color:#f92672">.</span>webProfile()<span style="color:#f92672">.</span>scripts()<span style="color:#f92672">.</span>insert(script)
+</span></span></code></pre></div><p>Tres trampas en esas cinco líneas:</p>
+<ul>
+<li><code>QWebEngineScript().worldId()</code> <strong>devuelve 1 por defecto</strong>, o sea
+<code>ApplicationWorld</code> (mundo aislado). Ahí los hooks de <code>fetch</code>/<code>XHR</code> son
+invisibles para la página. Sin el <code>setWorldId(MainWorld)</code> explícito el script
+corre, no ve nada y parece que no funciona.</li>
+<li>En PySide6 6.12 el método es <code>setInjectionPoint</code>, <strong>singular</strong>.</li>
+<li>Ese binding no expone <code>setNameFilter</code> ni <code>setUrlPatternList</code>, así que el
+filtro por sitio lo hace el propio script sobre <code>location.hostname</code>.</li>
+</ul>
+<p><code>DocumentCreation</code> no es cosmética: en una carga directa YouTube <strong>no</strong> pide
+<code>/player</code> por red, deja la respuesta embebida en el HTML como
+<code>var ytInitialPlayerResponse = {...}</code> con los <code>adSlots</code> adentro. Inyectando
+antes de ese script inline se puede trappear la asignación:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-js" data-lang="js"><span style="display:flex;"><span>Object.<span style="color:#a6e22e">defineProperty</span>(window, <span style="color:#e6db74">&#34;ytInitialPlayerResponse&#34;</span>, {
+</span></span><span style="display:flex;"><span>  <span style="color:#a6e22e">configurable</span><span style="color:#f92672">:</span> <span style="color:#66d9ef">true</span>, <span style="color:#a6e22e">enumerable</span><span style="color:#f92672">:</span> <span style="color:#66d9ef">true</span>,
+</span></span><span style="display:flex;"><span>  <span style="color:#a6e22e">get</span><span style="color:#f92672">:</span> <span style="color:#66d9ef">function</span> () { <span style="color:#66d9ef">return</span> <span style="color:#a6e22e">real</span>; },
+</span></span><span style="display:flex;"><span>  <span style="color:#a6e22e">set</span><span style="color:#f92672">:</span> <span style="color:#66d9ef">function</span> (<span style="color:#a6e22e">v</span>) { <span style="color:#66d9ef">try</span> { <span style="color:#66d9ef">if</span> (<span style="color:#a6e22e">poda</span>(<span style="color:#a6e22e">v</span>)) <span style="color:#a6e22e">bump</span>(<span style="color:#e6db74">&#34;cleaned&#34;</span>); } <span style="color:#66d9ef">catch</span> (<span style="color:#a6e22e">e</span>) {} <span style="color:#a6e22e">real</span> <span style="color:#f92672">=</span> <span style="color:#a6e22e">v</span>; }
+</span></span><span style="display:flex;"><span>});
+</span></span></code></pre></div><p>Por el mismo motivo un userscript de GreaseMonkey no sirve: Falkon lo inyecta
+en <code>SafeJsWorld</code> (<code>gm_script.cpp</code>), mundo aislado.</p>
+<h2 id="5-habilitar-el-plugin">5. Habilitar el plugin</h2>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>python3 - <span style="color:#e6db74">&lt;&lt;&#39;PY&#39;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">p = &#34;/home/arch/.config/falkon/profiles/default/settings.ini&#34;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">s = open(p).read()
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">if &#34;[Plugin-Settings]&#34; not in s:
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    s = s.replace(&#34;[Preferences]&#34;,
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">        &#34;[Plugin-Settings]\nAllowedPlugins=internal:adblock,python:ytadblock\n\n[Preferences]&#34;, 1)
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    open(p, &#34;w&#34;).write(s)
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">PY</span>
+</span></span></code></pre></div><p>El prefijo es obligatorio: <code>python:&lt;carpeta&gt;</code>, <code>lib:&lt;so&gt;</code>, <code>internal:&lt;nombre&gt;</code>.
+Sin él el plugin no carga y Falkon no avisa. La carpeta buscada es
+<code>&lt;AppData|Config&gt;/plugins/&lt;carpeta&gt;</code> con un <code>metadata.desktop</code> que declare
+<code>X-Falkon-Type=Extension/Python</code>.</p>
+<h2 id="6-cómo-se-verifica-sin-consola-kiosk-eglfs">6. Cómo se verifica sin consola (kiosk eglfs)</h2>
+<p>En una máquina sin consola de desarrollo, el plugin y el script no tienen
+dónde imprimir. Se arma un canal de ida: el script pide una imagen a un host
+falso y el interceptor del propio plugin lo intercepta, lo loguea y lo bloquea
+antes de que exista DNS.</p>
+<pre tabindex="0"><code>https://ytk.report/s?d={&#34;hooked&#34;:6,&#34;cleaned&#34;:3,...}
+</code></pre><p>Con eso sale el semáforo real:</p>
+<table>
+	<thead>
+			<tr>
+					<th>señal</th>
+					<th>qué prueba</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td><code>hooked&gt;0</code></td>
+					<td>el hook de red cayó en el MainWorld de la página</td>
+			</tr>
+			<tr>
+					<td><code>cleaned&gt;0</code></td>
+					<td>se borraron <code>adSlots</code> de la respuesta del reproductor</td>
+			</tr>
+			<tr>
+					<td><code>SCL set/prune/replace</code></td>
+					<td>los scriptlets de uBlock ejecutándose</td>
+			</tr>
+			<tr>
+					<td><code>ads/blasts</code></td>
+					<td>anuncio detectado y neutralizado</td>
+			</tr>
+	</tbody>
+</table>
+<p>Resultado medido en esta máquina, cuenta logueada, canal de ASMR que antes
+siempre traía avisos:</p>
+<pre tabindex="0"><code>SCL {&#34;set&#34;:4,&#34;prune&#34;:7,&#34;replace&#34;:13}
+</code></pre><p>Siete podas de JSON y trece reemplazos sobre las respuestas del reproductor,
+con el mismo script desde hace días. Antes del motor, con un watchdog escrito
+a mano, seguían apareciendo 4 avisos en un par de minutos.</p>
+<h2 id="7-letra-chica">7. Letra chica</h2>
+<ul>
+<li>
+<p><strong>No es uBlock Origin.</strong> Faltan reglas procedurales (<code>#?#</code>), <code>redirect</code>, y
+el <code>replace=</code> de red lo termina el JavaScript, no el interceptor.</p>
+</li>
+<li>
+<p>El CSS cosmético va topado a 600 reglas por página: sin tope,
+<code>youtube.com</code> genera 550 KB y la carga se siente.</p>
+</li>
+<li>
+<p><code>movie_player</code> <strong>no</strong> expone <code>skipAd()</code> ni <code>getAdDisplayState()</code> en este
+build, y su <code>getDuration()</code> devuelve la duración del <em>contenido</em> mientras
+corre un anuncio: un <code>seekTo(getDuration())</code> bien intencionado te salta 21
+minutos de video.</p>
+</li>
+<li>
+<p>El anuncio a veces vive en el mismo <code>&lt;video&gt;</code> que el contenido (lo delata
+<code>duration:null</code>, <code>readyState:0</code>) y a veces en un elemento aparte. Cortarle
+el <code>src</code> al elemento equivocado rompe tu video: esa escalada la saqué.</p>
+</li>
+<li>
+<p><code>view.page()</code> devuelve objetos que se invalidan rápido
+(<code>Internal C++ object (PyFalkon.WebPage) already deleted</code>). Nada de
+conducir la página por objetos de página: se consulta por el interceptor.</p>
+</li>
+<li>
+<p>Con <code>&quot;use strict&quot;</code>, asignar a un mapa que nunca declaré (<code>adTicks</code>) lanza
+<code>ReferenceError</code> y <strong>mata el tick entero en silencio</strong>, todos los ticks.
+Detectar el anuncio y no actuar nunca = variable sin declarar. Envolver el
+<code>setInterval</code> en <code>try/catch</code> y reportar <code>e.stack</code> es lo que lo encontró:</p>
+<pre tabindex="0"><code>ReferenceError: adTicks is not defined at tick (userscript:ytadblock:380)
+</code></pre></li>
+<li>
+<p><code>pkill -f 'falkon -p test'</code> se mata a sí mismo (el patrón está en su propia
+línea de comando). Y <code>kill $(pgrep -x falkon)</code> te tira el navegador del
+usuario.</p>
+</li>
+<li>
+<p>Lanzar Falkon para probar desde un shell con <code>PYTHONHOME</code>/<code>PYTHONPATH</code>
+heredados hace que el Python embebido resuelva el stdlib del prefijo
+equivocado (<code>ModuleNotFoundError: No module named 'binascii'</code>). Usar
+<code>env -i</code>.</p>
+</li>
+<li>
+<p>Para cachear el motor con <code>pickle</code>, hay que registrar el módulo antes de
+ejecutarlo (<code>sys.modules[&quot;engine&quot;] = mod</code>), si no: <code>Can't pickle &lt;class 'engine.Rule'&gt;: it's not the same object as engine.Rule</code>.</p>
+</li>
+</ul>
+<h2 id="8-seguridad">8. Seguridad</h2>
+<ul>
+<li>Todo corre en local: no hay código descargado que se ejecute. Las listas son
+datos que parsea un motor propio.</li>
+<li>El canal de verificación (<code>ytk.report</code>) se bloquea en el interceptor antes de
+resolver DNS: no sale tráfico al exterior.</li>
+<li>Las listas se bajan por HTTPS de <code>raw.githubusercontent.com</code> y
+<code>easylist-downloads.adblockplus.org</code>.</li>
+<li>Un motor de filtros propio puede bloquear de más: si un sitio deja de
+funcionar, sacá la regla con una excepción <code>@@</code> en una lista local antes que
+desactivar todo.</li>
+<li>Bloquear publicidad en YouTube viola sus términos de servicio. Es tu
+decisión y tu máquina.</li>
+</ul>
+<h2 id="9-archivos">9. Archivos</h2>
+<pre tabindex="0"><code>~/.local/share/falkon/plugins/ytadblock/
+  __init__.py        carga listas, interceptor de red, inyeccion por perfil
+  engine.py          parser/motor de filtros (stdlib puro, testeable afuera)
+  scriptlets.js      runtime de set / json-prune / replace-response
+  ytadblock.js       watchdog del anuncio en curso
+  lists/*.txt        ublock-filters.txt, easylist.txt, cache.pkl
+</code></pre><p>Registro de actividad: <code>/tmp/ytk-plugin.log</code>.</p>
+
+  </div>
+  <section class="comments" aria-label="Comentarios">
+  <h2>Comentarios</h2>
+  <script src="https://giscus.app/client.js"
+    data-repo="imlauera/giscus"
+    data-repo-id="R_kgDOV5a80w"
+    data-category="General"
+    data-category-id="DIC_kwDOV5a8084DL1K7"
+    data-mapping="pathname"
+    data-strict="0"
+    data-reactions-enabled="1"
+    data-emit-metadata="0"
+    data-input-position="bottom"
+    data-theme="preferred_color_scheme"
+    data-lang="es"
+    crossorigin="anonymous"
+    async>
+  </script>
+</section>
+</article>
+
+  </main>
+  <footer class="site-footer">
+  <a href="/acerca/">acerca</a> · <a href="/servicios/">servicios</a> ·
+  <a href="/index.xml">rss</a> · 
+  <a href="https://github.com/imlauera/">github</a>
+</footer>
+
+  
+  <script src="/js/tts-reader.js" defer></script>
+  
+  
+</body>
+</html>
