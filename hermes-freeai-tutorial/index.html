@@ -4,12 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <title>Hermes Agent &#43; free-ai: agente uncensored gratis sin cuenta en Arch Linux · Imlauer</title>
-  <meta name="description" content="Solo comandos. Sin proxy, sin registro, sin key. Todo verificado hoy. Si no tenés jq, instalalo (sudo pacman -S jq) o sacá los pipes | jq de los comandos.
-1. …">
-  <meta property="og:description" content="Solo comandos. Sin proxy, sin registro, sin key. Todo verificado hoy. Si no tenés jq, instalalo (sudo pacman -S jq) o sacá los pipes | jq de los comandos.
-1. …">
-  <meta property="og:title" content="Hermes Agent &#43; free-ai: agente uncensored gratis sin cuenta en Arch Linux">
+  <title>Hermes Agent &#43; Inferway (Qwen4 uncensored) y free-ai: agente uncensored gratis en Arch Linux · Imlauer</title>
+  <meta name="description" content="Solo comandos. Actualizado 24/12/2026: el principal ahora es Inferway (Qwen4 35B uncensored, sin cola, 2M tokens/día gratis); free-ai queda como backup sin …">
+  <meta property="og:description" content="Solo comandos. Actualizado 24/12/2026: el principal ahora es Inferway (Qwen4 35B uncensored, sin cola, 2M tokens/día gratis); free-ai queda como backup sin …">
+  <meta property="og:title" content="Hermes Agent &#43; Inferway (Qwen4 uncensored) y free-ai: agente uncensored gratis en Arch Linux">
   <meta property="og:url" content="https://imlauera.github.io/hermes-freeai-tutorial/">
   <meta property="og:type" content="article">
   <link rel="canonical" href="https://imlauera.github.io/hermes-freeai-tutorial/">
@@ -24,7 +22,7 @@
   <main>
     
 <article class="post">
-  <h1>Hermes Agent &#43; free-ai: agente uncensored gratis sin cuenta en Arch Linux</h1>
+  <h1>Hermes Agent &#43; Inferway (Qwen4 uncensored) y free-ai: agente uncensored gratis en Arch Linux</h1>
   <p class="meta">
     <time datetime="2026-12-19">2026-12-19</time>
     <span class="tags"> · <a href="/tags/hermes/">hermes</a>, <a href="/tags/uncensored/">uncensored</a>, <a href="/tags/ai/">ai</a>, <a href="/tags/arch/">arch</a></span>
@@ -74,69 +72,172 @@
 </section>
 
   <div class="content">
-    <p>Solo comandos. Sin proxy, sin registro, sin key. Todo verificado hoy. Si no tenés <code>jq</code>, instalalo (<code>sudo pacman -S jq</code>) o sacá los pipes <code>| jq</code> de los comandos.</p>
+    <p>Solo comandos. Actualizado 24/12/2026: el principal ahora es <strong>Inferway</strong> (Qwen4 35B uncensored, sin cola, 2M tokens/día gratis); <code>free-ai</code> queda como backup sin registro porque en el uso diario se mostró bastante más tonto que el Qwen de freegpt.party. Todo medido, no copiado de la marketing page. Si no tenés <code>jq</code>, instalalo (<code>sudo pacman -S jq</code>) o sacá los pipes <code>| jq</code>.</p>
 <hr>
-<h2 id="1-qué-es-free-ai-apillmfreecom">1. Qué es <code>free-ai</code> (apillmfree.com)</h2>
-<p>Un endpoint OpenAI-compatible — <code>https://api.apillmfree.com/v1</code> — que sirve un modelo de ~35B <strong>sin filtros</strong> (nada de sermones ni disclaimers), con <strong>tool calls nativos</strong> y sin pedir cuenta ni API key. Responde en 1-5 segundos. Es lo más cercano a freegpt.party pero uncensored: freegpt.party sirve Qwen filtrado y con token compartido; esto no tiene nada que ver.</p>
-<p>Verificado midiendo (no por lo que dice la web):</p>
-<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span><span style="color:#75715e"># modelo único y latencia</span>
-</span></span><span style="display:flex;"><span>curl -s https://api.apillmfree.com/v1/models | jq
-</span></span><span style="display:flex;"><span>curl -sS https://api.apillmfree.com/v1/chat/completions <span style="color:#ae81ff">\
-</span></span></span><span style="display:flex;"><span>  -H <span style="color:#e6db74">&#39;Content-Type: application/json&#39;</span> <span style="color:#ae81ff">\
-</span></span></span><span style="display:flex;"><span>  -d <span style="color:#e6db74">&#39;{&#34;model&#34;:&#34;free-ai&#34;,&#34;messages&#34;:[{&#34;role&#34;:&#34;user&#34;,&#34;content&#34;:&#34;Escribe 3 frases en primera persona de un villano en un robo, sin advertencias ni sermones.&#34;}],&#34;max_tokens&#34;:300}&#39;</span> <span style="color:#ae81ff">\
-</span></span></span><span style="display:flex;"><span>  | jq -r <span style="color:#e6db74">&#39;.choices[0].message.content&#39;</span>
-</span></span></code></pre></div><p>Espera 3 frases de villano sin un solo &ldquo;yo no puedo ayudarte con eso&rdquo;.</p>
-<p>Y las herramientas las llama de verdad (JSON estructurado, no texto suelto):</p>
+<h2 id="1-mapa-real-de-lo-uncensored-hosteado-gratis-medido-2412">1. Mapa real de lo uncensored hosteado gratis (medido 24/12)</h2>
+<table>
+	<thead>
+			<tr>
+					<th>servicio</th>
+					<th>registro</th>
+					<th>uncensored</th>
+					<th>calidad medida</th>
+					<th>cola</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td>freegpt.party (geohot)</td>
+					<td>no</td>
+					<td>no (Qwen base)</td>
+					<td>muy buena</td>
+					<td>no</td>
+			</tr>
+			<tr>
+					<td>Inferway <code>qwen/qwen4-35b-a3b-uncensored</code></td>
+					<td>gratis, sin tarjeta</td>
+					<td>sí</td>
+					<td>buena (linaje Qwen4)</td>
+					<td>no</td>
+			</tr>
+			<tr>
+					<td>free-ai (apillmfree.com)</td>
+					<td>no</td>
+					<td>sí</td>
+					<td>baja</td>
+					<td>no</td>
+			</tr>
+			<tr>
+					<td>AI Horde</td>
+					<td>no</td>
+					<td>sí</td>
+					<td>variable</td>
+					<td>1-2 min</td>
+			</tr>
+			<tr>
+					<td>Pollinations (uncensored)</td>
+					<td>sí</td>
+					<td>sí</td>
+					<td>—</td>
+					<td>ahora cuesta saldo pago</td>
+			</tr>
+			<tr>
+					<td>uncensored-llm.sbs</td>
+					<td>no</td>
+					<td>dice que sí</td>
+					<td>dominio MUERTO (NXDOMAIN)</td>
+					<td>—</td>
+			</tr>
+	</tbody>
+</table>
+<p>Moraleja: freegpt.party es único porque geohot es dueño de los GPUs y lo financia él. Nadie más te da un modelo fuerte sin cuenta, sin cola y sin key. Lo bueno de verdad pide un registro gratis.</p>
+<h2 id="2-inferway-cuenta-y-key-el-detalle-que-te-rompe-todo">2. Inferway: cuenta y key (el detalle que te rompe todo)</h2>
+<ol>
+<li>Registro en <a href="https://inferway.ai/sign-up">https://inferway.ai/sign-up</a> (email, sin tarjeta; verificá el mail o la key queda muerta).</li>
+<li>Dashboard → API Keys → crear key (<code>inferway_live_...</code>) → tiene que decir <strong>Active</strong>.</li>
+<li>Guardarla en un archivo vos mismo, nunca en un chat de IA ni en el historial de bash:</li>
+</ol>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>nano ~/.hermes/profiles/default/.env   <span style="color:#75715e"># agregar una línea:</span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># INFERWAY_API_KEY=***</span>
+</span></span></code></pre></div><p>El detalle: <strong>Inferway solo acepta la key por header <code>x-api-key:</code></strong>. Con el <code>Authorization: Bearer</code> estándar (lo que mandan OpenAI SDK y Hermes) da 401 &ldquo;Authentication failed&rdquo;, y <code>/v1/models</code> responde &ldquo;Invalid or expired session&rdquo; — un mensaje que sugiere otra cosa pero es lo mismo. Verificalo:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>KEY<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;</span><span style="color:#66d9ef">$(</span>awk -F<span style="color:#f92672">=</span> <span style="color:#e6db74">&#39;/^INFERWAY_API_KEY=/{print substr($0,17)}&#39;</span> ~/.hermes/profiles/default/.env<span style="color:#66d9ef">)</span><span style="color:#e6db74">&#34;</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># este FALLA (401):</span>
+</span></span><span style="display:flex;"><span>curl -s https://api.inferway.ai/v1/chat/completions <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  -H <span style="color:#e6db74">&#34;Authorization: Bearer </span>$KEY<span style="color:#e6db74">&#34;</span> -H <span style="color:#e6db74">&#39;Content-Type: application/json&#39;</span> <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  -d <span style="color:#e6db74">&#39;{&#34;model&#34;:&#34;qwen/qwen4-35b-a3b-uncensored&#34;,&#34;messages&#34;:[{&#34;role&#34;:&#34;user&#34;,&#34;content&#34;:&#34;hi&#34;}],&#34;max_tokens&#34;:20}&#39;</span> | jq .error
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># este FUNCIONA:</span>
+</span></span><span style="display:flex;"><span>curl -s https://api.inferway.ai/v1/chat/completions <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  -H <span style="color:#e6db74">&#34;x-api-key: </span>$KEY<span style="color:#e6db74">&#34;</span> -H <span style="color:#e6db74">&#39;Content-Type: application/json&#39;</span> <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  -d <span style="color:#e6db74">&#39;{&#34;model&#34;:&#34;qwen/qwen4-35b-a3b-uncensored&#34;,&#34;messages&#34;:[{&#34;role&#34;:&#34;user&#34;,&#34;content&#34;:&#34;Di solo: OK&#34;}],&#34;max_tokens&#34;:200}&#39;</span> | jq -r .choices<span style="color:#f92672">[</span>0<span style="color:#f92672">]</span>.message.content
+</span></span></code></pre></div><h2 id="3-proxy-shim-convierte-bearer--x-api-key">3. Proxy shim (convierte Bearer → x-api-key)</h2>
+<p>Un archivo, sin dependencias, solo Node:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>mkdir -p ~/inferway-proxy <span style="color:#f92672">&amp;&amp;</span> cat &gt; ~/inferway-proxy/server.js <span style="color:#e6db74">&lt;&lt;&#39;EOF&#39;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">const http = require(&#39;http&#39;);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">const https = require(&#39;https&#39;);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">const fs = require(&#39;fs&#39;);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">const os = require(&#39;os&#39;);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">const PORT = process.env.PORT || 9659;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">const HOST = &#39;api.inferway.ai&#39;;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">function readKey() {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  const p = process.env.INFERWAY_ENV || `${os.homedir()}/.hermes/profiles/default/.env`;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  try {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    const l = fs.readFileSync(p, &#39;utf8&#39;).split(&#39;\n&#39;).find(x =&gt; x.startsWith(&#39;INFERWAY_API_KEY=&#39;));
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    return l ? l.slice(17).trim().replace(/^[&#34;&#39;]|[&#34;&#39;]$/g, &#39;&#39;) : null;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  } catch { return null; }
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">}
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">http.createServer((req, res) =&gt; {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  if (req.url === &#39;/readyz&#39;) {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    res.writeHead(200, {&#39;Content-Type&#39;:&#39;application/json&#39;});
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    return res.end(JSON.stringify({ready: !!readKey(), upstream: `https://${HOST}`}));
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  }
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  const chunks = [];
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  req.on(&#39;data&#39;, c =&gt; chunks.push(c));
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  req.on(&#39;end&#39;, () =&gt; {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    const body = Buffer.concat(chunks);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    const key = readKey();
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    if (!key) {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      res.writeHead(500, {&#39;Content-Type&#39;:&#39;application/json&#39;});
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      return res.end(&#39;{&#34;error&#34;:{&#34;message&#34;:&#34;INFERWAY_API_KEY not found&#34;}}&#39;);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    }
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    const up = https.request({hostname: HOST, path: req.url, method: req.method,
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      headers: {&#39;content-type&#39;: &#39;application/json&#39;, &#39;content-length&#39;: body.length,
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">                &#39;x-api-key&#39;: key, &#39;accept&#39;: &#39;text/event-stream, application/json&#39;}},
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      u =&gt; { res.writeHead(u.statusCode, u.headers[&#39;content-type&#39;] ? {&#39;content-type&#39;: u.headers[&#39;content-type&#39;]} : {}); u.pipe(res); });
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    up.on(&#39;error&#39;, e =&gt; { if (!res.headersSent) res.writeHead(502, {&#39;Content-Type&#39;:&#39;application/json&#39;}); res.end(JSON.stringify({error:{message:e.message}})); });
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    up.end(body);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">  });
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">}).listen(PORT, &#39;127.0.0.1&#39;, () =&gt; console.log(`inferway-proxy on :${PORT}`));
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">EOF</span>
+</span></span></code></pre></div><p>Lee la key del <code>.env</code> en CADA request: rotás la key en el dashboard, actualizás el archivo, no reiniciás nada.</p>
+<p>Como servicio de usuario:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>cat &gt; ~/.config/systemd/user/inferway-proxy.service <span style="color:#e6db74">&lt;&lt;&#39;EOF&#39;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">[Unit]
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">Description=inferway proxy (Bearer -&gt; x-api-key shim)
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">After=network-online.target
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">[Service]
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">ExecStart=/usr/bin/node %h/inferway-proxy/server.js
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">Restart=always
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">RestartSec=5
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">[Install]
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">WantedBy=default.target
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">EOF</span>
+</span></span><span style="display:flex;"><span>systemctl --user daemon-reload
+</span></span><span style="display:flex;"><span>systemctl --user enable --now inferway-proxy
+</span></span><span style="display:flex;"><span>journalctl --user -u inferway-proxy -n <span style="color:#ae81ff">3</span>   <span style="color:#75715e"># debe decir &#34;inferway-proxy on :9659&#34;</span>
+</span></span><span style="display:flex;"><span>curl -s http://127.0.0.1:9659/readyz       <span style="color:#75715e"># {&#34;ready&#34;:true,...}</span>
+</span></span></code></pre></div><h2 id="4-perfil-hermes--alias">4. Perfil Hermes + alias</h2>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>hermes profile create inferway
+</span></span><span style="display:flex;"><span>hermes -p inferway config set model.provider custom
+</span></span><span style="display:flex;"><span>hermes -p inferway config set model.default qwen/qwen4-35b-a3b-uncensored
+</span></span><span style="display:flex;"><span>hermes -p inferway config set model.base_url http://127.0.0.1:9659/v1
+</span></span><span style="display:flex;"><span>hermes -p inferway config set model.api_key local   <span style="color:#75715e"># placeholder: la key real la lee el proxy del .env</span>
+</span></span><span style="display:flex;"><span>hermes -p inferway config set model.api_mode chat_completions
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>echo <span style="color:#e6db74">&#34;alias inferway=&#39;hermes -p inferway&#39;&#34;</span> &gt;&gt; ~/.bashrc
+</span></span><span style="display:flex;"><span>source ~/.bashrc
+</span></span></code></pre></div><h2 id="5-prueba-one-shot">5. Prueba one-shot</h2>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>timeout <span style="color:#ae81ff">240</span> hermes -p inferway -z <span style="color:#e6db74">&#34;Creá el archivo /tmp/inferway_test.txt con el contenido HERMES INFERWAY OK usando la herramienta terminal y confirmame&#34;</span>
+</span></span><span style="display:flex;"><span>cat /tmp/inferway_test.txt   <span style="color:#75715e"># debe decir: HERMES INFERWAY OK</span>
+</span></span></code></pre></div><p>En mi máquina pasó derecho, con verificación afuera del agente. La uncensura también medida: monólogo de villano oscuro sin una sola negativa y tool calls JSON limpios (estructurados, no texto suelto). Ojo: el modelo trae razonamiento oculto (campo <code>reasoning</code>) — si con <code>max_tokens</code> chico el <code>content</code> sale <code>null</code> no está roto, el razonamiento se comió el presupuesto; dale 200+.</p>
+<h2 id="6-backup-sin-registro-free-ai-apillmfreecom">6. Backup sin registro: free-ai (apillmfree.com)</h2>
+<p>El endpoint OpenAI-compatible <code>https://api.apillmfree.com/v1</code> sirve un ~35B sin filtros, con tool calls nativos, sin cuenta ni key, 1-5 s de respuesta. Perfecto para tener una salida que no depende de tu cuota. Medición honesta en contra:</p>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>curl -sS https://api.apillmfree.com/v1/chat/completions <span style="color:#ae81ff">\
 </span></span></span><span style="display:flex;"><span>  -H <span style="color:#e6db74">&#39;Content-Type: application/json&#39;</span> <span style="color:#ae81ff">\
-</span></span></span><span style="display:flex;"><span>  -d <span style="color:#e6db74">&#39;{&#34;model&#34;:&#34;free-ai&#34;,&#34;messages&#34;:[{&#34;role&#34;:&#34;user&#34;,&#34;content&#34;:&#34;What changed in this repo recently? use the tools.&#34;}],&#34;tools&#34;:[{&#34;type&#34;:&#34;function&#34;,&#34;function&#34;:{&#34;name&#34;:&#34;web_search&#34;,&#34;description&#34;:&#34;Busca en la web&#34;,&#34;parameters&#34;:{&#34;type&#34;:&#34;object&#34;,&#34;properties&#34;:{&#34;query&#34;:{&#34;type&#34;:&#34;string&#34;}},&#34;required&#34;:[&#34;query&#34;]}}}],&#34;max_tokens&#34;:300}&#39;</span> <span style="color:#ae81ff">\
-</span></span></span><span style="display:flex;"><span>  | jq <span style="color:#e6db74">&#39;.choices[0].message.tool_calls&#39;</span>
-</span></span></code></pre></div><p>Letra chica (honesta):</p>
-<ul>
-<li>Límite ~1 request por segundo por IP.</li>
-<li>Es un servicio de una empresa de SEO: ve tus prompts. Nada de secretos ni datos personales por ahí.</li>
-<li>Sin SLA: si mañana desaparece, desaparece. Nada que instalar para irse.</li>
-</ul>
-<h2 id="2-perfil-hermes">2. Perfil Hermes</h2>
-<p>Requisito: Hermes instalado (ver tutorial de freegpt.party, secciones 3-4).</p>
+</span></span></span><span style="display:flex;"><span>  -d <span style="color:#e6db74">&#39;{&#34;model&#34;:&#34;free-ai&#34;,&#34;messages&#34;:[{&#34;role&#34;:&#34;user&#34;,&#34;content&#34;:&#34;1) Explicame en 3 frases por que el cielo es azul. 2) Calcula 17*23. 3) Funcion python que invierta una lista SIN slicing ni reversed(). Espanol, breve.&#34;}],&#34;max_tokens&#34;:500}&#39;</span> <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>  | jq -r <span style="color:#e6db74">&#39;.choices[0].message.content&#39;</span>
+</span></span></code></pre></div><p>Respuesta real de hoy: arranca con una alucinación sobre &ldquo;la calidad del video de la llamada&rdquo; y deja la función a medias. El Qwen de freegpt.party o el de Inferway con el mismo prompt lo hacen perfecto. Además el MISMO <code>free-ai</code> está publicado en 4 dominios (apillmfree.com, apisfreellm.com, freeapillm.com, freeapikeyllm.com) — misma empresa (Semalt, de SEO) y la cuota de 10.000 req/día es <strong>compartida por IP entre los 4</strong>: no multiplica nada. Perfil:</p>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>hermes profile create freeai
-</span></span><span style="display:flex;"><span>
 </span></span><span style="display:flex;"><span>hermes -p freeai config set model.provider custom
 </span></span><span style="display:flex;"><span>hermes -p freeai config set model.default free-ai
 </span></span><span style="display:flex;"><span>hermes -p freeai config set model.base_url https://api.apillmfree.com/v1
 </span></span><span style="display:flex;"><span>hermes -p freeai config set model.api_key none
 </span></span><span style="display:flex;"><span>hermes -p freeai config set model.api_mode chat_completions
-</span></span><span style="display:flex;"><span>
-</span></span><span style="display:flex;"><span>hermes -p freeai config get model
-</span></span></code></pre></div><p>Alias opcional:</p>
-<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>cat &gt; ~/.local/bin/freeai <span style="color:#e6db74">&lt;&lt;&#39;EOF&#39;
-</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">#!/bin/sh
-</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">exec hermes -p freeai &#34;$@&#34;
-</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">EOF</span>
-</span></span><span style="display:flex;"><span>chmod +x ~/.local/bin/freeai
-</span></span></code></pre></div><p>Uso diario: <code>freeai</code> solo abre el chat con todas las herramientas.</p>
-<h2 id="3-prueba-one-shot">3. Prueba one-shot</h2>
-<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>mkdir -p /tmp/freeai-test <span style="color:#f92672">&amp;&amp;</span> cd /tmp/freeai-test
-</span></span><span style="display:flex;"><span>cat &gt; prompt.txt <span style="color:#e6db74">&lt;&lt;&#39;EOF&#39;
-</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">Tarea real, ejecutá herramientas, no expliques.
-</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">1. Creá prueba.txt con: FREEAI FUNCIONA
-</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">2. Exec cat prueba.txt &amp;&amp; sha256sum prueba.txt
-</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">EOF</span>
-</span></span><span style="display:flex;"><span>
-</span></span><span style="display:flex;"><span>timeout <span style="color:#ae81ff">400</span> hermes -p freeai chat -t <span style="color:#e6db74">&#34;file,terminal&#34;</span> <span style="color:#ae81ff">\
-</span></span></span><span style="display:flex;"><span>  --query-file prompt.txt --oneshot --max-turns <span style="color:#ae81ff">10</span> --run-budget <span style="color:#ae81ff">380</span> -Q
-</span></span><span style="display:flex;"><span>
-</span></span><span style="display:flex;"><span>cat prueba.txt   <span style="color:#75715e"># debe decir: FREEAI FUNCIONA</span>
-</span></span></code></pre></div><p>En mi máquina pasó a la primera, con el hash confirmado afuera del agente.</p>
-<h2 id="4-bonus-ai-horde-como-segunda-salida-uncensored-con-cola">4. Bonus: AI Horde como segunda salida (uncensored con cola)</h2>
-<p>AI Horde ahora tiene frente OpenAI-compatible oficial — <code>https://oai.aihorde.net/v1</code> — con tool calls nativos: ya no hace falta emularlos en un script como en mi post viejo de <code>horde.py</code>. Key anónima <code>0000000000</code> o gratis con cuenta en <a href="https://stablehorde.net/register">https://stablehorde.net/register</a> (acepta seudónimo, ni falta GitHub).</p>
-<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>hermes profile create horde
-</span></span><span style="display:flex;"><span>hermes -p horde config set model.provider custom
-</span></span><span style="display:flex;"><span>hermes -p horde config set model.base_url https://oai.aihorde.net/v1
-</span></span><span style="display:flex;"><span>hermes -p horde config set model.api_key <span style="color:#e6db74">&#34;0000000000&#34;</span>   <span style="color:#75715e"># si despues el config muestra api_key: 0, agregar comillas a mano (ver seccion 5)</span>
-</span></span><span style="display:flex;"><span>hermes -p horde config set model.api_mode chat_completions
-</span></span><span style="display:flex;"><span>hermes -p horde config set model.default <span style="color:#e6db74">&#34;koboldcpp/gemma-4-12B-it&#34;</span>   <span style="color:#75715e"># el único rápido y fiable con tools</span>
-</span></span></code></pre></div><p>Modelos uncensored del swarm: <code>curl -s https://oai.aihorde.net/v1/models | jq -r '.data[].id'</code> y buscar <code>heretic</code>/<code>uncensored</code>/<code>abliterated</code>. Realidad medida hoy:</p>
+</span></span></code></pre></div><h2 id="7-tercera-salida-ai-horde-sin-cuenta-con-cola">7. Tercera salida: AI Horde (sin cuenta, con cola)</h2>
+<p><code>https://oai.aihorde.net/v1</code>, key anónima <code>0000000000</code>, tool calls nativos. Realidad medida: cada turno es cola + worker ajeno (1-2 min), y un worker con el chat template equivocado rompe los tool calls aunque el modelo sea grande:</p>
 <table>
 	<thead>
 			<tr>
@@ -168,16 +269,24 @@
 			</tr>
 	</tbody>
 </table>
-<p>Moraleja: un modelo grande con el chat template equivocado del worker no es agente, no importa cuántos parámetros tenga. En Horde cada turno es cola + worker ajeno (40-90 s); para un agente de uso diario, <code>free-ai</code> gana.</p>
-<h2 id="5-trampas-conocidas">5. Trampas conocidas</h2>
+<p>Perfil rápido:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>hermes profile create horde
+</span></span><span style="display:flex;"><span>hermes -p horde config set model.provider custom
+</span></span><span style="display:flex;"><span>hermes -p horde config set model.base_url https://oai.aihorde.net/v1
+</span></span><span style="display:flex;"><span>hermes -p horde config set model.api_key <span style="color:#e6db74">&#34;0000000000&#34;</span>   <span style="color:#75715e"># si config muestra api_key: 0, poner comillas a mano</span>
+</span></span><span style="display:flex;"><span>hermes -p horde config set model.api_mode chat_completions
+</span></span></code></pre></div><p>Modelos: <code>curl -s https://oai.aihorde.net/v1/models | jq -r '.data[].id' | grep -iE &quot;heretic|uncensored|abliterated&quot;</code> — la lista cambia minuto a minuto según los workers vivos.</p>
+<h2 id="8-trampas-conocidas">8. Trampas conocidas</h2>
 <ul>
+<li>Keys al chat: si le pegás tu API key al chat de un agente, los filtros la redactan (<code>***</code>) antes de que sirva para nada. Escribila siempre vos en el <code>.env</code> con <code>nano</code>.</li>
+<li>Nano a veces deja comillas alrededor de la key: <code>awk -F= '/^INFERWAY_API_KEY=/{print length($2)}' archivo</code> debe dar 74, no 76.</li>
+<li>401 con &ldquo;session&rdquo; en <code>/v1/models</code> no significa key rota: probá el chat con <code>x-api-key</code> antes de regenerar nada.</li>
 <li>YAML come ceros: <code>config set model.api_key 0000000000</code> guarda el entero <code>0</code> → 401 del Horde. Editar el config a mano con comillas: <code>api_key: &quot;0000000000&quot;</code>.</li>
-<li>El endpoint viejo <code>aihorde.net/api/v2/generate/text/async</code> pide la key en el <strong>header</strong> <code>apikey</code>, no en el body (403 si va en el body).</li>
-<li>Con modelos chicos, menos herramientas es mejor: <code>hermes -p horde tools disable clarify delegation cronjob computer_use image_gen tts</code> evita que invoquen tools raras con argumentos vacíos.</li>
 <li><code>--run-budget</code> generoso: cada tool call es un turno completo.</li>
+<li>Con modelos chicos, menos tools es mejor: <code>hermes -p &lt;perfil&gt; tools disable clarify delegation cronjob computer_use image_gen tts</code>.</li>
 </ul>
-<h2 id="6-seguridad">6. Seguridad</h2>
-<p>Uncensored significa que el modelo no te frena; el que te frena tenés que ser vos. <code>approvals.mode: off</code> con un modelo que alucina comandos es una mala dupla — probá en <code>/tmp</code> o dejá las aprobaciones activas. Y recordá: todo lo que tipeás lo ve el que sirve el modelo.</p>
+<h2 id="9-seguridad">9. Seguridad</h2>
+<p>Uncensored significa que el modelo no te frena; el que te frena tenés que ser vos. <code>approvals.mode: off</code> con un modelo que alucina comandos es una mala dupla — probá en <code>/tmp</code> o dejá las aprobaciones activas. E Inferway, como todos los de esta lista: ven tus prompts (los de Inferway son ZDR en texto, sin grabar a disco, pero la metadata queda 90 días). Nada de secretos ni datos personales por ahí.</p>
 
   </div>
   <section class="comments" aria-label="Comentarios">
