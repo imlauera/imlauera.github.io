@@ -95,6 +95,7 @@
 <blockquote>
 <p><strong>Actualización 2026-12-29 (importante):</strong> <code>llm.tinygrad.win</code> / <code>freegpt.party</code> empezó a devolver <code>403 request_not_allowed</code> para cualquier request que incluya <code>system</code>/<code>developer</code> o <code>tools</code> (incluso <code>tools: []</code>). El chat plano (solo <code>user</code>, sin system ni tools) sigue funcionando con el mismo token, y <code>/auth/github</code> ahora pide invitación para cuentas nuevas. O sea: el endpoint público quedó en modo chat-only y bloqueó el tool-calling nativo.</p>
 <p>La solución es parchear el proxy para <strong>emular tool-calling por texto</strong>: si el request trae <code>tools</code>, el proxy no las reenvía al upstream; en su lugar le describe las herramientas al modelo y le pide responder con JSON <code>{&quot;tool_calls&quot;:[...]}</code>. Si el modelo devuelve ese JSON, el proxy lo convierte en <code>tool_calls</code> OpenAI normales para Hermes. Funciona con flujos de herramientas secuenciales (probado con <code>terminal</code>/<code>write_file</code>), pero es un truco de prompt, no soporte nativo: en tool calls paralelas complejas o argumentos enormes puede fallar.</p>
+<p><strong>Fix de congelamiento (misma fecha):</strong> al emular tools el proxy debe esperar la respuesta completa del upstream (no puede hacer passthrough SSE porque tiene que parsear el JSON). Si no mandaba nada mientras tanto, Hermes quedaba en . Arreglo: cuando hay tool-emulation + stream, el proxy manda headers SSE + un primer chunk vacío +  cada 15s, y al final emite los chunks de /texto + .</p>
 </blockquote>
 <hr>
 <h2 id="2-proxy-local">2. Proxy local</h2>
@@ -549,25 +550,69 @@
 </span></span></span><span style="display:flex;"><span><span style="color:#e6db74">
 </span></span></span><span style="display:flex;"><span><span style="color:#e6db74">    try {
 </span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      await withLock(async () =&gt; {
-</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">        let r = await requestWithRetry(&#39;POST&#39;, &#39;/v1/chat/completions&#39;, upstreamBody, upstreamWantStream);
-</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">        if (!useToolEmulation &amp;&amp; isBlockedPayloadError(r.status, r.body) &amp;&amp; (payload.tools || payload.messages?.some(m =&gt; m &amp;&amp; (m.role === &#39;system&#39; || m.role === &#39;developer&#39;)))) {
-</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">          const clean = sanitizePayload(payload);
-</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">          log(&#39;upstream rechazó system/tools; reintentando sin herramientas y con system como user&#39;);
-</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">          r = await requestWithRetry(&#39;POST&#39;, &#39;/v1/chat/completions&#39;, JSON.stringify(clean), wantStream);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">        // When emulating tools for a streaming client, send SSE headers + heartbeats
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">        // immediately so Hermes doesn&#39;t time out waiting for the first chunk while we
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">        // buffer the full upstream response.
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">        let heartbeat = null;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">        let emuStreamStarted = false;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">        const emuModel = payload.model || model || &#39;qwen/Qwen3.8-Flash-Next&#39;;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">        const emuId = &#39;chatcmpl-emulated-&#39; + Date.now();
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">        const emuCreated = Math.floor(Date.now() / 1000);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">        if (useToolEmulation &amp;&amp; wantStream) {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">          res.writeHead(200, {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">            &#39;Content-Type&#39;: &#39;text/event-stream; charset=utf-8&#39;,
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">            &#39;Cache-Control&#39;: &#39;no-cache&#39;,
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">            &#39;Connection&#39;: &#39;keep-alive&#39;,
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">            &#39;Access-Control-Allow-Origin&#39;: &#39;*&#39;,
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">          });
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">          emuStreamStarted = true;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">          // initial role chunk so clients see &#34;first token&#34;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">          sse(res, { id: emuId, object: &#39;chat.completion.chunk&#39;, created: emuCreated, model: emuModel, choices: [{ index: 0, delta: { role: &#39;assistant&#39;, content: &#39;&#39; }, finish_reason: null }] });
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">          heartbeat = setInterval(() =&gt; {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">            try { res.write(&#39;: keepalive\n\n&#39;); } catch {}
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">          }, 15000);
 </span></span></span><span style="display:flex;"><span><span style="color:#e6db74">        }
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">        let r;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">        try {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">          r = await requestWithRetry(&#39;POST&#39;, &#39;/v1/chat/completions&#39;, upstreamBody, upstreamWantStream);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">          if (!useToolEmulation &amp;&amp; isBlockedPayloadError(r.status, r.body) &amp;&amp; (payload.tools || payload.messages?.some(m =&gt; m &amp;&amp; (m.role === &#39;system&#39; || m.role === &#39;developer&#39;)))) {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">            const clean = sanitizePayload(payload);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">            log(&#39;upstream rechazó system/tools; reintentando sin herramientas y con system como user&#39;);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">            r = await requestWithRetry(&#39;POST&#39;, &#39;/v1/chat/completions&#39;, JSON.stringify(clean), wantStream);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">          }
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">        } finally {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">          if (heartbeat) clearInterval(heartbeat);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">        }
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">
 </span></span></span><span style="display:flex;"><span><span style="color:#e6db74">        if (r.status !== 200) {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">          if (emuStreamStarted) {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">            sse(res, { id: emuId, object: &#39;chat.completion.chunk&#39;, created: emuCreated, model: emuModel, choices: [{ index: 0, delta: { content: `\n[proxy error HTTP ${r.status}]` }, finish_reason: &#39;stop&#39; }] });
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">            sseDone(res);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">            return res.end();
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">          }
 </span></span></span><span style="display:flex;"><span><span style="color:#e6db74">          return sendJson(res, r.status, r.body || &#39;&#39;, r.headers &amp;&amp; r.headers[&#39;content-type&#39;]);
 </span></span></span><span style="display:flex;"><span><span style="color:#e6db74">        }
 </span></span></span><span style="display:flex;"><span><span style="color:#e6db74">
 </span></span></span><span style="display:flex;"><span><span style="color:#e6db74">        if (useToolEmulation) {
 </span></span></span><span style="display:flex;"><span><span style="color:#e6db74">          let raw = null;
 </span></span></span><span style="display:flex;"><span><span style="color:#e6db74">          try { raw = JSON.parse(r.body); } catch {}
-</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">          const content = raw &amp;&amp; raw.choices &amp;&amp; raw.choices[0] &amp;&amp; raw.choices[0].message &amp;&amp; (raw.choices[0].message.content || raw.choices[0].message.reasoning_content || &#39;&#39;);
-</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">          // prefer parsing content; sometimes model puts json in content
 </span></span></span><span style="display:flex;"><span><span style="color:#e6db74">          const text = (raw &amp;&amp; raw.choices &amp;&amp; raw.choices[0] &amp;&amp; raw.choices[0].message &amp;&amp; raw.choices[0].message.content) || &#39;&#39;;
 </span></span></span><span style="display:flex;"><span><span style="color:#e6db74">          const toolCalls = parseEmulatedToolCalls(text);
 </span></span></span><span style="display:flex;"><span><span style="color:#e6db74">          log(`tool-emulation: ${toolCalls ? &#39;tool_calls=&#39; + toolCalls.map(t=&gt;t.function.name).join(&#39;,&#39;) : &#39;text response&#39;} (${wantStream ? &#39;stream&#39; : &#39;json&#39;})`);
-</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">          if (wantStream) return sendEmulatedAsStream(res, payload.model || model, text, toolCalls, raw);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">          if (wantStream) {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">            // headers already sent; emit final chunks
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">            if (toolCalls) {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">              const delta = { tool_calls: toolCalls.map((tc, i) =&gt; ({ index: i, id: tc.id, type: &#39;function&#39;, function: { name: tc.function.name, arguments: tc.function.arguments } })) };
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">              sse(res, { id: emuId, object: &#39;chat.completion.chunk&#39;, created: emuCreated, model: emuModel, choices: [{ index: 0, delta, finish_reason: null }] });
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">              sse(res, { id: emuId, object: &#39;chat.completion.chunk&#39;, created: emuCreated, model: emuModel, choices: [{ index: 0, delta: {}, finish_reason: &#39;tool_calls&#39; }] });
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">            } else {
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">              sse(res, { id: emuId, object: &#39;chat.completion.chunk&#39;, created: emuCreated, model: emuModel, choices: [{ index: 0, delta: { content: text || &#39;&#39; }, finish_reason: null }] });
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">              sse(res, { id: emuId, object: &#39;chat.completion.chunk&#39;, created: emuCreated, model: emuModel, choices: [{ index: 0, delta: {}, finish_reason: &#39;stop&#39; }] });
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">            }
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">            sseDone(res);
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">            return res.end();
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">          }
 </span></span></span><span style="display:flex;"><span><span style="color:#e6db74">          return sendJson(res, 200, JSON.stringify(makeCompletion(payload.model || model, text, toolCalls, raw)));
 </span></span></span><span style="display:flex;"><span><span style="color:#e6db74">        }
 </span></span></span><span style="display:flex;"><span><span style="color:#e6db74">
