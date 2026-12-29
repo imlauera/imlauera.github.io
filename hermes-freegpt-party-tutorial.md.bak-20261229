@@ -1,0 +1,848 @@
+---
+title: "Hermes Agent + freegpt.party (Qwen3.8 Flash) gratis en Arch Linux"
+date: 2026-11-10T17:42:43-03:00
+tags: ['hermes', 'freegpt', 'qwen', 'ai', 'arch']
+audio: "https://archive.org/download/imlauer-blog-audio-hermes-freegpt-party-tutorial-1ea5099f/hermes-freegpt-party-tutorial-77c9e3634e.mp3"
+---
+
+Solo comandos. Orden: proxy primero, Hermes después. Todo sin sudo.
+
+---
+
+## 1. Qué es freegpt.party
+
+Es una interfaz web estática que habla con `https://llm.tinygrad.win`, un endpoint OpenAI-compatible. El servidor rechaza (403) los pedidos que no parezcan de un navegador real: exige `Origin`, `Referer`, `Sec-Fetch-*` y un User-Agent de Chrome.
+
+El token que usa la página es público pero compartido, y admite **una sola concurrencia**. Si hay otro usuario usándolo, respondé `429 concurrency_limit_exceeded`. Por eso el proxy reintenta y serializa los pedidos.
+
+Modelo disponible: `qwen/Qwen3.8-Flash-Next` (razonamiento; soporta `tool_calls`).
+
+---
+
+## 2. Proxy local
+
+Crea el proxy en `~/freegpt-proxy`. No tiene dependencias: solo Node.
+
+```bash
+mkdir -p ~/freegpt-proxy
+cd ~/freegpt-proxy
+```
+
+`package.json`:
+
+```bash
+cat > package.json <<'EOF'
+{
+  "name": "freegpt-party-proxy",
+  "version": "1.0.0",
+  "description": "Local OpenAI-compatible proxy backed by the freegpt.party web configuration",
+  "main": "server.js",
+  "bin": {
+    "freegpt-party-proxy": "./server.js"
+  },
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "license": "MIT"
+}
+EOF
+```
+
+`server.js`:
+
+```bash
+cat > server.js <<'EOF'
+#!/usr/bin/env node
+'use strict';
+
+const http = require('http');
+const https = require('https');
+const { URL } = require('url');
+
+const HOST = process.env.FREEGPT_HOST || '127.0.0.1';
+const PORT = Number(process.env.FREEGPT_PORT || 9655);
+const SITE = process.env.FREEGPT_SITE || 'https://freegpt.party/';
+const MAX_ATTEMPTS = Number(process.env.FREEGPT_MAX_ATTEMPTS || 8);
+
+let upstreamBase = (process.env.FREEGPT_UPSTREAM || '').replace(/\/+$/, '');
+let token = process.env.FREEGPT_API_KEY || '';
+let model = process.env.FREEGPT_MODEL || '';
+let ready = false;
+let lastError = '';
+
+const CHROME_UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36';
+
+function log(...args) {
+  console.error(new Date().toISOString(), ...args);
+}
+
+function browserHeaders(extra = {}) {
+  const h = {
+    'User-Agent': CHROME_UA,
+    'Accept': 'application/json, text/plain, */*',
+    'Accept-Language': 'en-US,en;q=0.9',
+    'sec-ch-ua': '"Chromium";v="158", "Not?A_Brand";v="24"',
+    'sec-ch-ua-mobile': '?0',
+    'sec-ch-ua-platform': '"Linux"',
+    'Sec-Fetch-Dest': 'empty',
+    'Sec-Fetch-Mode': 'cors',
+    'Sec-Fetch-Site': 'cross-site',
+    'Origin': 'https://freegpt.party',
+    'Referer': 'https://freegpt.party/',
+    'Accept-Encoding': 'identity',
+  };
+  if (token) h.Authorization = 'Bearer ' + token;
+  return Object.assign(h, extra);
+}
+
+function getText(url, headers = {}) {
+  return new Promise((resolve, reject) => {
+    const u = new URL(url);
+    const lib = u.protocol === 'http:' ? http : https;
+    const req = lib.get({
+      hostname: u.hostname,
+      port: u.port,
+      path: u.pathname + u.search,
+      headers,
+    }, (res) => {
+      let body = '';
+      res.setEncoding('utf8');
+      res.on('data', (c) => body += c);
+      res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body }));
+    });
+    req.on('error', reject);
+    req.setTimeout(30000, () => req.destroy(new Error('timeout')));
+  });
+}
+
+async function discover() {
+  if (upstreamBase && token) {
+    log('using upstream/token from environment');
+    return;
+  }
+  const r = await getText(SITE, browserHeaders({ 'Accept': 'text/html,application/xhtml+xml' }));
+  if (r.status !== 200) throw new Error(`freegpt.party returned HTTP ${r.status}`);
+  const m = r.body.match(/#server=([^&'\s]+)&model=([^&'\s]*)&api_key=([^&'\s]*)/);
+  if (!m) throw new Error('could not find server/api_key in freegpt.party page');
+  if (!upstreamBase) upstreamBase = decodeURIComponent(m[1]).replace(/\/+$/, '');
+  if (!model) model = decodeURIComponent(m[2] || '');
+  if (!token) token = decodeURIComponent(m[3] || '');
+  log('discovered upstream:', upstreamBase, 'model:', model || '(auto)', 'token:', token ? token.slice(0, 22) + '…' : '(none)');
+}
+
+function startRequest(method, path, body) {
+  return new Promise((resolve, reject) => {
+    const u = new URL(upstreamBase + path);
+    const lib = u.protocol === 'http:' ? http : https;
+    const headers = browserHeaders({});
+    if (body != null) {
+      headers['Content-Type'] = 'application/json';
+      headers['Content-Length'] = Buffer.byteLength(body);
+    }
+    const req = lib.request({
+      hostname: u.hostname,
+      port: u.port,
+      path: u.pathname + u.search,
+      method,
+      headers,
+    }, (res) => resolve({ res, req }));
+    req.on('error', reject);
+    req.setTimeout(600000, () => req.destroy(new Error('upstream timeout')));
+    if (body != null) req.write(body);
+    req.end();
+  });
+}
+
+function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
+
+function readBody(res) {
+  return new Promise((resolve, reject) => {
+    let body = '';
+    res.setEncoding('utf8');
+    res.on('data', (c) => body += c);
+    res.on('end', () => resolve(body));
+    res.on('error', reject);
+  });
+}
+
+async function requestWithRetry(method, path, body, wantStream) {
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+    let started;
+    try {
+      started = await startRequest(method, path, body);
+    } catch (e) {
+      lastError = e.message;
+      log(`attempt ${attempt}/${MAX_ATTEMPTS} ${method} ${path} network error: ${e.message}`);
+      if (attempt === MAX_ATTEMPTS) throw e;
+      await sleep(Math.min(30000, 2000 * attempt));
+      continue;
+    }
+    const { res } = started;
+    const status = res.statusCode || 0;
+    if (status === 200) {
+      lastError = '';
+      if (wantStream) return { status, headers: res.headers, res };
+      const okBody = await readBody(res).catch(() => '');
+      return { status, headers: res.headers, body: okBody };
+    }
+    const text = await readBody(res).catch(() => '');
+    lastError = `HTTP ${status}: ${text.slice(0, 300)}`;
+    const retryable = status === 429 || status === 409 || status >= 500;
+    if (!retryable || attempt === MAX_ATTEMPTS) {
+      return { status, headers: res.headers, body: text };
+    }
+    const retryAfter = Number(res.headers['retry-after']);
+    const delay = Number.isFinite(retryAfter) && retryAfter > 0
+      ? retryAfter * 1000
+      : Math.min(45000, 3000 * attempt);
+    log(`attempt ${attempt}/${MAX_ATTEMPTS} ${method} ${path} -> HTTP ${status}; retrying in ${Math.round(delay / 1000)}s`);
+    await sleep(delay);
+  }
+  throw new Error(lastError || 'request failed');
+}
+
+let queue = Promise.resolve();
+function withLock(fn) {
+  const run = queue.then(fn, fn);
+  queue = run.catch(() => {});
+  return run;
+}
+
+function sendJson(res, status, body, contentType) {
+  res.writeHead(status, {
+    'Content-Type': contentType || 'application/json',
+    'Content-Length': Buffer.byteLength(body || ''),
+    'Access-Control-Allow-Origin': '*',
+  });
+  res.end(body || '');
+}
+
+async function ensureModel() {
+  if (model) return;
+  const r = await withLock(() => requestWithRetry('GET', '/v1/models', null, false));
+  if (r.status !== 200) throw new Error(`models request failed: ${r.body || r.status}`);
+  const data = JSON.parse(r.body);
+  const first = data && data.data && data.data[0] && data.data[0].id;
+  if (!first) throw new Error('no models returned by upstream');
+  model = first;
+  log('auto-selected model:', model);
+}
+
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+  const path = url.pathname;
+
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204, {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    });
+    return res.end();
+  }
+
+  if (req.method === 'GET' && (path === '/readyz' || path === '/health')) {
+    return sendJson(res, 200, JSON.stringify({
+      ready,
+      upstream: upstreamBase,
+      model,
+      token: token ? token.slice(0, 18) + '…' : '',
+      last_error: lastError || null,
+    }));
+  }
+
+  if (req.method === 'GET' && (path === '/v1/models' || path === '/models')) {
+    try {
+      const r = await withLock(() => requestWithRetry('GET', '/v1/models', null, false));
+      if (r.status !== 200) return sendJson(res, r.status, r.body);
+      const data = JSON.parse(r.body);
+      if (data && Array.isArray(data.data) && !model && data.data[0]) model = data.data[0].id;
+      return sendJson(res, 200, r.body);
+    } catch (e) {
+      return sendJson(res, 502, JSON.stringify({ error: { message: e.message, type: 'proxy_error' } }));
+    }
+  }
+
+  if (req.method === 'POST' && (path === '/v1/chat/completions' || path === '/chat/completions')) {
+    let body = '';
+    try {
+      for await (const chunk of req) body += chunk;
+    } catch (e) {
+      return sendJson(res, 400, JSON.stringify({ error: { message: 'failed to read request body' } }));
+    }
+    let payload;
+    try { payload = JSON.parse(body); } catch (e) {
+      return sendJson(res, 400, JSON.stringify({ error: { message: 'invalid JSON body', type: 'invalid_request_error' } }));
+    }
+    if (!payload.model && model) payload.model = model;
+    if (!payload.model) {
+      try { await ensureModel(); } catch (e) { /* fall through */ }
+      payload.model = model;
+    }
+    if (!payload.model) {
+      return sendJson(res, 400, JSON.stringify({ error: { message: 'no model available', type: 'invalid_request_error' } }));
+    }
+    if (payload.stream_options) delete payload.stream_options;
+    const wantStream = payload.stream === true;
+    const upstreamBody = JSON.stringify(payload);
+
+    try {
+      await withLock(async () => {
+        const r = await requestWithRetry('POST', '/v1/chat/completions', upstreamBody, wantStream);
+        if (r.status !== 200 || !wantStream) {
+          return sendJson(res, r.status, r.body || '', r.headers && r.headers['content-type']);
+        }
+        res.writeHead(200, {
+          'Content-Type': r.headers['content-type'] || 'text/event-stream; charset=utf-8',
+          'Cache-Control': 'no-cache',
+          'Connection': 'keep-alive',
+          'Access-Control-Allow-Origin': '*',
+        });
+        await new Promise((resolve) => {
+          r.res.pipe(res);
+          r.res.on('end', resolve);
+          r.res.on('error', resolve);
+          res.on('close', () => { try { r.res.destroy(); } catch {} resolve(); });
+        });
+      });
+    } catch (e) {
+      lastError = e.message;
+      if (!res.headersSent) {
+        sendJson(res, 502, JSON.stringify({ error: { message: e.message, type: 'proxy_error' } }));
+      } else {
+        try { res.end(); } catch {}
+      }
+    }
+    return;
+  }
+
+  sendJson(res, 404, JSON.stringify({ error: { message: 'not found', type: 'invalid_request_error' } }));
+});
+
+(async () => {
+  try {
+    await discover();
+    await ensureModel();
+    ready = true;
+    server.listen(PORT, HOST, () => {
+      log(`freegpt proxy listening on http://${HOST}:${PORT}/v1 (model: ${model})`);
+    });
+  } catch (e) {
+    ready = false;
+    lastError = e.message;
+    log('startup failed:', e.message);
+    process.exit(1);
+  }
+})();
+
+process.on('SIGINT', () => { log('shutting down'); process.exit(0); });
+process.on('SIGTERM', () => { log('shutting down'); process.exit(0); });
+EOF
+```
+
+Arrancar en primer plano (dejar la terminal abierta):
+
+```bash
+npm start
+```
+
+O en segundo plano:
+
+```bash
+setsid nohup node server.js >/tmp/freegpt-proxy.log 2>&1 &
+```
+
+Para que sobreviva reinicios (systemd de usuario, Linux):
+
+```bash
+mkdir -p ~/.config/systemd/user
+cat > ~/.config/systemd/user/freegpt-proxy.service <<'EOF'
+[Unit]
+Description=freegpt.party proxy
+After=network-online.target
+
+[Service]
+ExecStart=/usr/bin/node %h/freegpt-proxy/server.js
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target
+EOF
+systemctl --user daemon-reload
+systemctl --user enable --now freegpt-proxy.service
+sudo loginctl enable-linger "$USER"
+```
+
+Si lo corrés en otra máquina de la tailnet para esquivar un bloqueo de IP, agregá `Environment=FREEGPT_HOST=IP-TAILSCALE` en `[Service]`.
+
+Atajo para reiniciarlo cuando se traba (`fgrestart`):
+
+```bash
+cat > ~/.local/bin/fgrestart <<'EOF'
+#!/usr/bin/env bash
+# Reinicia el proxy freegpt. Uso: fgrestart [--remote]
+set -u
+
+remote=0
+[ "${1:-}" = "--remote" ] || [ "${1:-}" = "remote" ] && remote=1
+
+if [ "$remote" = 1 ]; then
+  host=arch@100.93.193.54
+  base=http://100.93.193.54:9655
+  ssh -o BatchMode=yes -o ConnectTimeout=8 "$host" 'systemctl --user restart freegpt-proxy' || exit 1
+else
+  base=http://127.0.0.1:9655
+  systemctl --user restart freegpt-proxy || exit 1
+fi
+
+for _ in $(seq 1 15); do
+  if curl -sf --max-time 2 "$base/readyz"; then
+    echo
+    exit 0
+  fi
+  sleep 1
+done
+
+echo "proxy no respondió tras 15s; revisá journalctl --user -u freegpt-proxy -n 50" >&2
+exit 1
+EOF
+chmod +x ~/.local/bin/fgrestart
+```
+
+Uso: `fgrestart` (local) o `fgrestart --remote` (segunda PC). Espera hasta que
+`/readyz` responda, así no lo usás antes de que esté listo.
+
+Smoke test (puede tardar si el token está ocupado):
+
+```bash
+curl -s http://127.0.0.1:9655/readyz | jq
+curl -s http://127.0.0.1:9655/v1/models | jq -r '.data[].id'
+```
+
+Esperado:
+
+```json
+{"ready":true,"upstream":"https://llm.tinygrad.win","model":"qwen/Qwen3.8-Flash-Next","token":"tr-freegpt-party-c…","last_error":null}
+```
+
+```text
+qwen/Qwen3.8-Flash-Next
+```
+
+Pedido de prueba:
+
+```bash
+curl -sS http://127.0.0.1:9655/v1/chat/completions \
+  -H 'Content-Type: application/json' \
+  -H 'Authorization: Bearer local' \
+  -d '{"model":"qwen/Qwen3.8-Flash-Next","messages":[{"role":"user","content":"Responde solo: OK"}],"max_tokens":200}' \
+  | jq -r '.choices[0].message.content'
+```
+
+### Token propio (opcional)
+
+El token público se comparte con todos los que abren la página, de ahí los `429`. Con una cuenta propia desaparece la mayor parte de la espera:
+
+1. Entrar a `https://llm.tinygrad.win/auth/github` y autorizar con GitHub.
+2. Copiar el token que devuelve.
+3. Arrancar el proxy con ese token:
+
+```bash
+FREEGPT_API_KEY='tr-...' npm start
+```
+
+El proxy descubre solo el upstream y el modelo desde `https://freegpt.party/`. También se pueden fijar a mano:
+
+```bash
+FREEGPT_UPSTREAM='https://llm.tinygrad.win' \
+FREEGPT_MODEL='qwen/Qwen3.8-Flash-Next' \
+FREEGPT_API_KEY='tr-...' \
+npm start
+```
+
+---
+
+## 3. Instalar Hermes
+
+```bash
+curl -fsSL https://hermes-agent.nousresearch.com/install.sh -o /tmp/hermes-install.sh
+less /tmp/hermes-install.sh
+
+bash /tmp/hermes-install.sh \
+  --skip-setup \
+  --skip-browser \
+  --skip-computer-use \
+  --non-interactive
+
+hermes --version
+```
+
+Actualizar:
+
+```bash
+hermes update --check
+hermes update
+```
+
+---
+
+## 4. PATH
+
+```bash
+# Bash/Zsh
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+```fish
+# Fish
+fish_add_path "$HOME/.local/bin"
+```
+
+```bash
+command -v hermes
+hermes --version
+```
+
+---
+
+## 5. Perfil aislado
+
+Así el proxy no contamina tu perfil habitual ni tus otras cuentas.
+
+```bash
+hermes profile create freegpt-web
+
+mkdir -p ~/.hermes/profiles/freegpt-web
+grep -q '^HERMES_MODEL_API_KEY=' ~/.hermes/profiles/freegpt-web/.env 2>/dev/null \
+  || echo 'HERMES_MODEL_API_KEY=local' >> ~/.hermes/profiles/freegpt-web/.env
+
+hermes -p freegpt-web config set model.provider custom
+hermes -p freegpt-web config set model.default qwen/Qwen3.8-Flash-Next
+hermes -p freegpt-web config set model.base_url http://127.0.0.1:9655/v1
+hermes -p freegpt-web config set model.api_key '${HERMES_MODEL_API_KEY}'
+hermes -p freegpt-web config set model.api_mode chat_completions
+```
+
+Verificar:
+
+```bash
+hermes -p freegpt-web config get model
+hermes -p freegpt-web config path
+```
+
+Alias:
+
+```bash
+cat > ~/.local/bin/freegpt-web <<'EOF'
+#!/bin/sh
+exec hermes -p freegpt-web "$@"
+EOF
+chmod +x ~/.local/bin/freegpt-web
+```
+
+---
+
+## 6. Diagnóstico
+
+```bash
+hermes -p freegpt-web config check
+hermes -p freegpt-web doctor
+```
+
+Avisos de otros providers, navegador o dependencias opcionales: ignorar.
+
+---
+
+## 7. YOLO permanente (sin aprobaciones)
+
+`approvals.mode: off` es el equivalente permanente de `--yolo`: Hermes ejecuta cualquier comando sin preguntar. Se puede poner solo en el perfil o en toda la configuración:
+
+```bash
+hermes -p freegpt-web config set approvals.mode off
+hermes config set approvals.mode off
+```
+
+Comprobar:
+
+```bash
+hermes -p freegpt-web approvals test "python3 -c 'print(1)'"
+```
+
+```text
+command : python3 -c 'print(1)'
+env-type: local
+verdict : allow  (exit 0)
+detail  : approval bypass active (--yolo or approvals.mode: off); only hardline/deny rules would block
+```
+
+`mode: off` también cubre los one-shot (`-q`) y los turnos sin humano, que por defecto se deniegan. Las reglas de `approvals.deny` y los bloqueos hardline siguen activos aunque YOLO esté prendido: si querés que nada bloquee, dejá `approvals.deny` vacío.
+
+Volver atrás:
+
+```bash
+hermes config set approvals.mode smart
+```
+
+---
+
+## 8. Prueba 1 (one-shot)
+
+```bash
+mkdir -p /tmp/hermes-freegpt-test
+cd /tmp/hermes-freegpt-test
+
+cat > prompt.txt <<'EOF'
+Necesito que realices una tarea, no que me expliques cómo hacerla.
+1. Utilizá write_file para crear prueba.txt.
+2. Escribí exactamente: HERMES FREEGPT FUNCIONA
+3. Utilizá read_file para leerlo.
+4. Utilizá terminal para ejecutar: cat prueba.txt && sha256sum prueba.txt
+5. Comprobá que el contenido sea correcto.
+Informame qué herramientas ejecutaste y sus resultados.
+EOF
+
+timeout 540 hermes -p freegpt-web chat \
+  -t "file,terminal" \
+  --query-file prompt.txt \
+  --oneshot --max-turns 15 --run-budget 420 -Q
+```
+
+Verificar afuera:
+
+```bash
+cat prueba.txt
+sha256sum prueba.txt
+```
+
+```text
+HERMES FREEGPT FUNCIONA
+07d8676f3e72d2b1d2b6da57f2ec6a3c180cbfa31b476de22b64037464907136  prueba.txt
+```
+
+(el hash es del archivo sin salto de línea final; si tu `write_file` agrega `\n`, cambia).
+
+---
+
+## 9. Prueba 2 (multi-paso)
+
+```bash
+mkdir -p /tmp/hermes-freegpt-test/ciclo2
+cd /tmp/hermes-freegpt-test/ciclo2
+
+cat > prompt.txt <<'EOF'
+Tarea real, ejecutá las herramientas. No expliques de antemano.
+1. write_file: creá suma_cuadrados.py que imprima la suma de los cuadrados del 1 al 10.
+2. terminal: ejecutá `python3 suma_cuadrados.py`.
+3. write_file: creá resultado.txt con la línea `resultado=<valor>`.
+4. read_file: leé resultado.txt.
+5. terminal: ejecutá `ls -l && cat resultado.txt`.
+Al final informá: valor esperado, valor obtenido, y si coinciden.
+EOF
+
+timeout 540 hermes -p freegpt-web chat \
+  -t "file,terminal" \
+  --query-file prompt.txt \
+  --oneshot --max-turns 20 --run-budget 420 -Q
+
+python3 suma_cuadrados.py
+cat resultado.txt
+```
+
+Resultado: `385` y `resultado=385`.
+
+---
+
+## 10. Verificar que usa el proxy
+
+```bash
+sqlite3 -line ~/.hermes/profiles/freegpt-web/state.db \
+  "select model, billing_provider, billing_base_url, api_call_count, estimated_cost_usd
+     from session_model_usage order by rowid desc limit 2;"
+```
+
+```text
+model: qwen/Qwen3.8-Flash-Next
+billing_provider: custom
+billing_base_url: http://127.0.0.1:9655/v1
+api_call_count: 4
+estimated_cost_usd: 0.0
+```
+
+---
+
+## 11. Uso diario
+
+```bash
+hermes -p freegpt-web chat -t "file,terminal"
+freegpt-web chat -t "file,terminal"      # alias
+hermes chat                              # perfil habitual
+
+hermes -p freegpt-web chat --reasoning medium
+hermes -p freegpt-web chat --continue
+hermes -p freegpt-web chat --resume latest
+
+hermes -p freegpt-web model
+hermes -p freegpt-web tools
+hermes -p freegpt-web gateway status
+```
+
+El upstream solo acepta `reasoning_effort` `xhigh` (default), `medium` o `low`. Si ves `Unexpected reasoning effort none`, usá `--reasoning medium`.
+
+---
+
+## 12. Errores
+
+```bash
+# connection refused :9655
+cd ~/freegpt-proxy && npm start
+
+# ready:false / HTTP 403 al descubrir
+curl -i https://freegpt.party/ | head
+# el proxy necesita los headers de navegador; no lo apuntes directo al upstream
+
+# 429 concurrency_limit_exceeded
+# token público compartido: esperá (el proxy reintenta solo)
+# o usá token propio:
+FREEGPT_API_KEY='tr-...' npm start
+
+# el proxy se colgó o dejó de responder
+fgrestart
+journalctl --user -u freegpt-proxy -n 50
+
+# 401 invalid_api_key / 403 (aunque freegpt.party abra bien)
+# puede ser transitorio (rate-limit o token rotado) o bloqueo de IP.
+# primero reiniciá el proxy y reintentá:
+fgrestart
+# si sigue fallando, probá el mismo token desde otra red. Si ahí funciona,
+# corré el proxy en esa otra máquina y apuntá el perfil:
+hermes -p freegpt-web config set model.base_url http://IP-DE-LA-OTRA-PC:9655/v1
+# en esa máquina: FREEGPT_HOST=IP-TAILSCALE node server.js
+
+# ver el estado del proxy
+curl -s http://127.0.0.1:9655/readyz | jq
+
+# log del proxy en segundo plano
+tail -f /tmp/freegpt-proxy.log
+
+# modelo inexistente
+curl -s http://127.0.0.1:9655/v1/models | jq -r '.data[].id'
+
+# config vieja
+hermes -p freegpt-web config migrate
+
+# ver si una aprobación bloquea
+hermes -p freegpt-web approvals test "tu comando"
+```
+
+---
+
+## 13. Seguridad
+
+`approvals.mode: off` no es un sandbox: `terminal` corre con tus permisos y sin confirmación. Un `rm -rf` mal escrito no pregunta nada.
+
+- Probá siempre en `/tmp`.
+- Dejá YOLO solo en el perfil descartable (`-p freegpt-web`) si no lo querés en todo el sistema.
+- Revisá `approvals.deny` si necesitás una lista negra que sobreviva al modo off.
+
+---
+
+## 14. Proxy en una segunda PC (salida alternativa)
+
+Si la IP local queda limitada o querés redundancia, corré el mismo proxy en
+otra máquina de la tailnet y apuntá Hermes ahí.
+
+Requisitos: Arch Linux, `git`, `nodejs` y Tailscale.
+
+```bash
+ssh usuario@IP-TAILSCALE 'sudo pacman -S --needed --noconfirm git nodejs'
+scp -r ~/freegpt-proxy usuario@IP-TAILSCALE:~/
+```
+
+Servicio en la remota (escucha solo en la IP de Tailscale):
+
+```bash
+ssh usuario@IP-TAILSCALE
+mkdir -p ~/.config/systemd/user
+cat > ~/.config/systemd/user/freegpt-proxy.service <<'EOF'
+[Unit]
+Description=freegpt.party proxy
+After=network-online.target
+
+[Service]
+Environment=FREEGPT_HOST=IP-TAILSCALE
+Environment=FREEGPT_PORT=9655
+ExecStart=/usr/bin/node %h/freegpt-proxy/server.js
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target
+EOF
+systemctl --user daemon-reload
+systemctl --user enable --now freegpt-proxy.service
+sudo loginctl enable-linger "$USER"
+exit
+```
+
+Probar desde la local y apuntar Hermes:
+
+```bash
+curl -s http://IP-TAILSCALE:9655/readyz | jq
+hermes -p freegpt-web config set model.base_url http://IP-TAILSCALE:9655/v1
+```
+
+Volver al proxy local:
+
+```bash
+hermes -p freegpt-web config set model.base_url http://127.0.0.1:9655/v1
+```
+
+`fgrestart` tiene variante remota: `fgrestart --remote`. En la segunda PC conviene
+tener su propia `fgrestart` (sin `--remote`), con
+`base=http://IP-TAILSCALE:9655`, para reiniciarla sin pasar por SSH.
+
+---
+
+## 15. Estado real de este setup (2026-12-11)
+
+- Local (`arch`, usuario `esotericwarfare`): Hermes v1.0.0, perfil
+  `freegpt-web` contra `http://127.0.0.1:9655/v1`; proxy como
+  `freegpt-proxy.service` (enabled + linger). Probado `OK` y `LOCAL OK`.
+- Remota (`arch@100.93.193.54`, host `archpc`): mismo setup contra
+  `http://100.93.193.54:9655/v1`; servicio enabled + linger. El one-shot creó
+  `prueba.txt` = `HERMES REMOTO OK` (sha256
+  `285d9bb9248d6c61323f0128f7af3c0a0bfbf6f9147c2d405d7b5148e5967626`) y
+  `state.db` quedó con `billing_base_url` remoto y costo 0.
+- `approvals.mode: off` en perfil y global de ambas máquinas; bypass verificado
+  con `approvals test`.
+- Incidente 401/403: la local falló mientras la remota andaba con el mismo
+  token; se usó la remota como salida. Al reiniciar el proxy local volvió a
+  responder en ~1,25 s, así que fue transitorio (rate-limit o token rotado), no
+  un bloqueo permanente. Hoy las dos máquinas funcionan directo.
+- `~/.local/bin/fgrestart` reinicia local (o `--remote`) y espera `/readyz`
+  antes de volver.
+
+---
+
+## 16. Sesión de opencode
+
+Este setup se armó en la sesión:
+
+```text
+id:    ses_d9e9eff83ffeqaMVS2nS8ZiNTd
+slug:  clever-panda
+fecha: 2026-12-11
+```
+
+---
+
+## 17. Notas
+
+- `hermes --version` en la remota puede mostrar un warning cosmético de rate
+  limit de GitHub; no afecta el funcionamiento.
+- `hermes profile list` puede colgarse; evitar.
+- `~/FreeDeepseekAPI` quedó clonado sin usar; borrar si no se necesita.
