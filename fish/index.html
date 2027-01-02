@@ -993,65 +993,241 @@ end</p>
 </span></span><span style="display:flex;"><span><span style="color:#f92672">}</span>
 </span></span></code></pre></div><hr>
 <h2 id="wikipedia-offline-con-audio-en-la-tty-wikip-y-wikiesp">Wikipedia offline con audio en la TTY: <code>wikip</code> y <code>wikiesp</code></h2>
-<p>Ahora <code>wikip</code> (inglés) y <code>wikiesp</code> (español) buscan el artículo en un ZIM con
-<code>kiwix-serve</code>, extraen el texto con <code>wiki-prose</code>, generan un WAV con <code>espeak</code> o
-<code>espeak-ng</code>, lo reproducen con <code>mpv</code> en segundo plano y abren la página en <code>w3m</code>.</p>
-<p>En <code>~/.bashrc</code>:</p>
-<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>_wiki_leer<span style="color:#f92672">()</span> <span style="color:#f92672">{</span>
+<p>Escribís <code>wikip &quot;elon musk&quot;</code> (inglés) o <code>wikiesp &quot;alan turing&quot;</code> (español) y pasa esto:</p>
+<ol>
+<li>Verifica que <code>kiwix-serve</code> esté corriendo en <code>http://127.0.0.1:8080</code> sirviendo la carpeta <code>~/Downloads/kiwix</code>. Si no, lo levanta <strong>sin <code>sudo</code></strong> y en segundo plano limpio. Si ya estaba sirviendo otro conjunto de ZIMs que no incluye el tuyo, lo reinicia.</li>
+<li>Encuentra el artículo por HTTP (título directo → sugerencias → fulltext), siguiendo redirects de Wikipedia, así <code>elon musk</code> abre <code>Elon_Musk</code> y no <code>Views of Elon Musk</code>.</li>
+<li>Baja el HTML y extrae solo los párrafos del cuerpo con <code>wiki-prose</code>.</li>
+<li>Genera el <code>.wav</code> con <code>espeak</code> (inglés) o <code>espeak-ng -v es</code> (español) y lo guarda en caché.</li>
+<li>Abre <code>mpv</code> <strong>en pausa</strong> con socket IPC para poder pausar/adelantar/cambiar velocidad sin salir de <code>w3m</code>, y abre la URL canónica en <code>w3m</code>.</li>
+</ol>
+<h3 id="atajos-y-uso">Atajos y uso</h3>
+<p>Después de pegar o actualizar el bloque en <code>.bashrc</code>, en las terminales que ya tenías abiertas corré <code>source ~/.bashrc</code> (si no, bash sigue usando la función vieja que tiene en memoria). En tmux, para aplicar los atajos sin reiniciar la sesión: <code>tmux source-file ~/.tmux.conf</code>.</p>
+<ul>
+<li><code>wikip &quot;elon musk&quot;</code> / <code>wikip &quot;hans reiser&quot;</code>: busca en inglés, abre el artículo en <code>w3m</code> y deja el audio listo <strong>en pausa</strong>.</li>
+<li><code>wikiesp &quot;alan turing&quot;</code>: lo mismo en español (<code>espeak-ng -v es</code>).</li>
+<li><code>F12</code> (en tmux) o <code>wiki-audio</code>: play/pausa. <code>wiki-audio</code> sirve también sin tmux (desde otra TTY o ventana).</li>
+<li><code>F11</code> / <code>F10</code>: atrás / adelante 10 segundos (<code>wikiback 30</code>, <code>wikifwd 30</code> desde la shell).</li>
+<li><code>F9</code> / <code>F8</code>: bajar / subir velocidad en factor 1.25x (<code>wikislow 2</code>, <code>wikifast 2</code>).</li>
+<li><code>wikispeed 1.5</code>: velocidad fija (rango 0.1 a 10). <code>wikinormal</code>: vuelve a 1x.</li>
+<li><code>wiki-audio-ctl seek 60</code>: salta al segundo 60 del WAV.</li>
+<li><code>wikistop</code> (o <code>wiki-audio-ctl stop</code>): detiene el audio.</li>
+</ul>
+<p>Ojo con <code>prefix + ←/→/↑/↓</code>: esas cuatro líneas reemplazan los bindings por defecto de tmux para cambiar de panel (<code>select-pane</code>). Si preferís conservarlas para los paneles, comentá esas 4 líneas del <code>.tmux.conf</code> y usá solo F8–F12 y los alias.</p>
+<h3 id="qué-archivos-hay-que-tener-para-no-olvidarse-al-reinstalar">Qué archivos hay que tener (para no olvidarse al reinstalar)</h3>
+<ol>
+<li>
+<p><strong>Paquetes de repos oficiales</strong> (nada de AUR):</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>sudo pacman -S --needed kiwix-tools jq espeak-ng nmap mpv w3m tmux
+</span></span></code></pre></div><ul>
+<li><code>kiwix-tools</code>: trae <code>kiwix-serve</code> (y <code>kiwix-search</code>, que acá casi no usamos).</li>
+<li><code>nmap</code>: trae <code>ncat</code>, que es el que habla con el socket Unix de <code>mpv</code> (<code>ncat -U</code>).</li>
+<li><code>espeak-ng</code>: además de <code>espeak-ng</code> instala el binario <code>/usr/bin/espeak</code>. El viejo paquete <code>espeak</code> ya no está en <code>extra</code>; por eso la función usa <code>espeak</code> y, si no está, cae en <code>espeak-ng -v en</code>.</li>
+<li><code>jq</code>: encodea URLs (<code>@uri</code>) y parsea el JSON de <code>/suggest</code> y las respuestas IPC de <code>mpv</code>.</li>
+<li><code>curl</code>, <code>python3</code> y <code>sha1sum</code> ya vienen en la base de Arch.</li>
+<li>Los ZIM en <code>~/Downloads/kiwix/</code> (<code>wikipedia_en*.zim</code> y <code>wikipedia_es*.zim</code>, bajados de la biblioteca de Kiwix). En esta PC tengo <code>wikipedia_en_all_maxi_2026-06.zim</code> (~127 GB, <code>all_maxi</code> con imágenes).</li>
+</ul>
+</li>
+<li>
+<p><code>~/.local/bin/wiki-prose</code> (script Python de más abajo), con <code>chmod +x</code>.</p>
+</li>
+<li>
+<p><code>~/.local/bin/wiki-audio-ctl</code> (script bash de más abajo), con <code>chmod +x</code>.</p>
+</li>
+<li>
+<p>Que <code>~/.local/bin</code> esté en el <code>PATH</code> (<code>export PATH=&quot;$HOME/.local/bin:$PATH&quot;</code> en <code>.bashrc</code>). Si no, da <code>-bash: wiki-prose: command not found</code> aunque el archivo exista.</p>
+</li>
+</ol>
+<h3 id="por-qué-está-hecho-así-lo-que-aprendí-corrigiéndolo">Por qué está hecho así (lo que aprendí corrigiéndolo)</h3>
+<p>Estas son las trampas de la versión anterior que conviene no reintroducir:</p>
+<ul>
+<li>
+<p><strong><code>sudo kiwix-serve &quot;$zim&quot; &amp;</code> daba <code>[1] PID</code> + <code>[1]+ Exit 1</code></strong>: <code>kiwix-serve</code> escucha por defecto en el puerto <strong>80</strong>, que necesita root. Además, si el binario no está instalado (o no lo encuentra root por el <code>PATH</code> seguro de <code>sudo</code>), el job en background muere con <code>Exit 1</code> y quedan <code>sudo</code> huérfanos. Ahora corre <strong>sin <code>sudo</code></strong> con <code>-i 127.0.0.1 -p 8080</code> (se puede cambiar con la variable de entorno <code>WIKI_KIWIX_PORT</code>). Para no matar y levantar el server cada vez que alternás idioma, le paso <strong>la carpeta</strong> <code>$(dirname &quot;$zim&quot;)</code> (<code>~/Downloads/kiwix</code>) en vez de un solo ZIM: <code>kiwix-serve</code> sirve todos los <code>.zim</code> de esa carpeta juntos y <code>wikip</code> y <code>wikiesp</code> comparten proceso.</p>
+</li>
+<li>
+<p><strong>Sin mensajes de job control ni procesos que mueren al cerrar la terminal</strong>: los background jobs se lanzan como <code>( setsid comando &gt;/.../log 2&gt;&amp;1 &lt;/dev/null &amp; )</code>. Al correr dentro de un subshell, el bash padre no anota el job en su tabla (no imprime <code>[1] 12345</code> ni <code>[1]+ Done</code>), y <code>setsid</code> lo separa de la sesión para que no muera por <code>SIGHUP</code> al cerrar la TTY. El log queda en <code>~/.cache/wiki-audio/kiwix-serve.log</code>.</p>
+</li>
+<li>
+<p><strong>Arranque verificado, no <code>sleep</code> a ciegas</strong>: espera activamente (hasta 10 s) a que <code>/catalog/v2/entries</code> muestre <code>/content/&lt;archive&gt;</code>. Si no aparece, corta con un mensaje claro y las últimas líneas del log en vez de seguir y terminar en un falso <code>Sin resultados para: ...</code>.</p>
+</li>
+<li>
+<p><strong>No usar <code>kiwix-search</code> CLI para elegir el artículo</strong>: en un ZIM <code>all_maxi</code> de 10,9 millones de artículos y 127 GB medí:</p>
+<ul>
+<li><code>kiwix-search &quot;$zim&quot; &quot;elon musk&quot;</code> (fulltext): <strong>~14 s</strong> y devolvía primero <code>Views of Elon Musk</code> en vez de <code>Elon Musk</code>.</li>
+<li><code>kiwix-search -s &quot;$zim&quot; &quot;elon musk&quot;</code> (sugerencias por CLI): ~2.7 s pero devuelve <code>ELON MUSK</code> antes que <code>Elon Musk</code>, y para <code>linux</code> devuelve <code>--LINUX-.---</code> primero. Hacer <code>| head -1</code> abre cualquier cosa.</li>
+<li><code>kiwix-search --spelling</code>: <strong>1m45s</strong> y más de 1 GB de RAM. Ni lo uses a mano en un ZIM así.</li>
+</ul>
+<p>En cambio, pegándole por HTTP al <code>kiwix-serve</code> que ya tiene el ZIM abierto en memoria:</p>
+<ol>
+<li><strong>Título directo (1–5 ms)</strong>: espacios por <code>_</code>, primera letra mayúscula (<code>${slug^}</code>) y se prueba con <code>curl</code> sin descargar el cuerpo. Wikipedia ya tiene redirects para casi todo (<code>Elon_musk</code> → 302 → <code>Elon_Musk</code>, <code>Albert_einstein</code> → <code>Albert_Einstein</code>, <code>Hans_reiser</code> → <code>Hans_Reiser</code>). Si devuelve 200 o 30x, listo.</li>
+<li><strong><code>/suggest?term=...&amp;content=...</code> (~50 ms)</strong>: devuelve JSON. Se filtran los items con <code>.path</code> no nulo (el último a veces es <code>{&quot;value&quot;:&quot;texto &quot;, &quot;path&quot;:null}</code>, que no es un artículo) y se prefiere coincidencia exacta ignorando mayúsculas/minúsculas; si no hay, el primero.</li>
+<li><strong><code>/search?pattern=...&amp;content=...</code> (fulltext por HTTP, último recurso)</strong>: se toma el primer <code>href=&quot;/content/&lt;archive&gt;/...&quot;</code> con <code>--max-time 12</code> para no colgar nunca.</li>
+</ol>
+</li>
+<li>
+<p><strong><code>w3m</code> abre la URL canónica</strong>: primero se baja el HTML con <code>curl -fsSL -w '%{url_effective}'</code>, así redirecciones como <code>Elon_musk</code> ya están resueltas y el <code>title</code> y la caché salen del artículo real (no de la variante de capitalización).</p>
+</li>
+<li>
+<p><strong>Caché sin colisiones</strong>: <code>.txt</code> y <code>.wav</code> van en <code>~/.cache/wiki-audio/{es,en}/&lt;slug&gt;-&lt;sha1_8&gt;</code>. El sufijo de 8 caracteres de <code>sha1sum</code> evita que dos títulos largos que comparten los primeros 60 caracteres pisen su audio/texto cacheado. La primera vez que sintetizás un artículo largo (Elon Musk tiene ~8700 palabras) <code>espeak</code> tarda ~15–18 s y genera un WAV de ~148 MB; después sale de caché en ~1–2 s.</p>
+</li>
+<li>
+<p><strong>Sin basura JSON en la terminal</strong>: al cambiar de artículo, <code>ncat</code> recibe por stdout la respuesta <code>{&quot;data&quot;:null,...}</code> del <code>mpv</code> que se cierra. Con <code>&gt;/dev/null 2&gt;&amp;1</code> desaparece. Lo mismo en <code>wiki-audio-ctl</code>: en mpv IPC el campo <code>error</code> vale <code>&quot;success&quot;</code> cuando algo sale bien, así que <code>jq</code> filtra <code>select(.error != null and .error != &quot;success&quot;)</code> para no imprimir <code>success</code> cada vez que tocás F12. Además, antes de lanzar el nuevo <code>mpv</code> se espera un instante a que el socket viejo desaparezca (evita condiciones de carrera entre el cierre del proceso viejo y el socket del nuevo).</p>
+</li>
+<li>
+<p><strong><code>wikiesp</code> sin depender del nombre exacto del ZIM</strong>: si el nombre hardcodeado no existe, busca automáticamente cualquier <code>wikipedia_es*.zim</code> (o <code>wikipedia_en*.zim</code>) en <code>~/Downloads/kiwix/</code> y deriva el nombre del libro (<code>archive</code>) del nombre real del archivo. Si todavía no descargaste el ZIM en español, avisa claramente en vez de fallar raro. Y si más adelante agregás un ZIM nuevo a la carpeta, como el server vigila qué hay en el catálogo, en la próxima llamada se reinicia solo para incorporarlo.</p>
+</li>
+</ul>
+<hr>
+<h3 id="en-bashrc-_wiki_leer-wikip-wikiesp-y-alias">En <code>~/.bashrc</code>: <code>_wiki_leer</code>, <code>wikip</code>, <code>wikiesp</code> y alias</h3>
+<p>Bloque completo para pegar en <code>~/.bashrc</code>:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span><span style="color:#75715e"># Wikipedia offline con audio: wikip / wikiesp (requiere wiki-prose y wiki-audio-ctl en ~/.local/bin)</span>
+</span></span><span style="display:flex;"><span>_wiki_leer<span style="color:#f92672">()</span> <span style="color:#f92672">{</span>
 </span></span><span style="display:flex;"><span>  local lang<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;</span>$1<span style="color:#e6db74">&#34;</span> zim<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;</span>$2<span style="color:#e6db74">&#34;</span> archive<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;</span>$3<span style="color:#e6db74">&#34;</span> engine<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;</span>$4<span style="color:#e6db74">&#34;</span>
 </span></span><span style="display:flex;"><span>  shift <span style="color:#ae81ff">4</span>
-</span></span><span style="display:flex;"><span>  local query<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;</span>$*<span style="color:#e6db74">&#34;</span> base<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;http://localhost&#34;</span>
-</span></span><span style="display:flex;"><span>  local first slug enc url dir key txt wav sock
+</span></span><span style="display:flex;"><span>  local query<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;</span>$*<span style="color:#e6db74">&#34;</span>
+</span></span><span style="display:flex;"><span>  local port<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;</span><span style="color:#e6db74">${</span>WIKI_KIWIX_PORT<span style="color:#66d9ef">:-</span>8080<span style="color:#e6db74">}</span><span style="color:#e6db74">&#34;</span>
+</span></span><span style="display:flex;"><span>  local base<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;http://127.0.0.1:</span>$port<span style="color:#e6db74">&#34;</span>
+</span></span><span style="display:flex;"><span>  local logdir<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;</span>$HOME<span style="color:#e6db74">/.cache/wiki-audio&#34;</span> log
+</span></span><span style="display:flex;"><span>  local slug enc url http_code term_enc best_path href
+</span></span><span style="display:flex;"><span>  local first final_url title slug_raw dir key txt wav sock html_tmp
 </span></span><span style="display:flex;"><span>
 </span></span><span style="display:flex;"><span>  <span style="color:#66d9ef">if</span> <span style="color:#f92672">[[</span> -z <span style="color:#e6db74">&#34;</span>$query<span style="color:#e6db74">&#34;</span> <span style="color:#f92672">]]</span>; <span style="color:#66d9ef">then</span>
 </span></span><span style="display:flex;"><span>    echo <span style="color:#e6db74">&#34;Uso: wikiesp &lt;tema&gt; | wikip &lt;tema&gt;&#34;</span>
 </span></span><span style="display:flex;"><span>    <span style="color:#66d9ef">return</span> <span style="color:#ae81ff">1</span>
 </span></span><span style="display:flex;"><span>  <span style="color:#66d9ef">fi</span>
 </span></span><span style="display:flex;"><span>
-</span></span><span style="display:flex;"><span>  <span style="color:#66d9ef">if</span> ! curl -s <span style="color:#e6db74">&#34;</span>$base<span style="color:#e6db74">/catalog/v2/entries&#34;</span> 2&gt;/dev/null | grep -qF <span style="color:#e6db74">&#34;/content/</span>$archive<span style="color:#e6db74">&#34;</span>; <span style="color:#66d9ef">then</span>
-</span></span><span style="display:flex;"><span>    sudo pkill -f kiwix-serve 2&gt;/dev/null
-</span></span><span style="display:flex;"><span>    sudo kiwix-serve <span style="color:#e6db74">&#34;</span>$zim<span style="color:#e6db74">&#34;</span> &gt;/dev/null 2&gt;&amp;<span style="color:#ae81ff">1</span> &amp;
-</span></span><span style="display:flex;"><span>    <span style="color:#66d9ef">for</span> _ in <span style="color:#f92672">{</span>1..15<span style="color:#f92672">}</span>; <span style="color:#66d9ef">do</span>
-</span></span><span style="display:flex;"><span>      curl -s <span style="color:#e6db74">&#34;</span>$base<span style="color:#e6db74">/catalog/v2/entries&#34;</span> 2&gt;/dev/null | grep -qF <span style="color:#e6db74">&#34;/content/</span>$archive<span style="color:#e6db74">&#34;</span> <span style="color:#f92672">&amp;&amp;</span> break
-</span></span><span style="display:flex;"><span>      sleep <span style="color:#ae81ff">1</span>
-</span></span><span style="display:flex;"><span>    <span style="color:#66d9ef">done</span>
+</span></span><span style="display:flex;"><span>  <span style="color:#75715e"># Si el nombre exacto no existe, buscar otro ZIM del mismo idioma en la carpeta</span>
+</span></span><span style="display:flex;"><span>  <span style="color:#66d9ef">if</span> <span style="color:#f92672">[[</span> ! -f <span style="color:#e6db74">&#34;</span>$zim<span style="color:#e6db74">&#34;</span> <span style="color:#f92672">]]</span>; <span style="color:#66d9ef">then</span>
+</span></span><span style="display:flex;"><span>    local pat<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;wikipedia_en*.zim&#34;</span>
+</span></span><span style="display:flex;"><span>    <span style="color:#f92672">[[</span> <span style="color:#e6db74">&#34;</span>$lang<span style="color:#e6db74">&#34;</span> <span style="color:#f92672">==</span> <span style="color:#e6db74">&#34;es&#34;</span> <span style="color:#f92672">]]</span> <span style="color:#f92672">&amp;&amp;</span> pat<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;wikipedia_es*.zim&#34;</span>
+</span></span><span style="display:flex;"><span>    local found
+</span></span><span style="display:flex;"><span>    found<span style="color:#f92672">=</span><span style="color:#66d9ef">$(</span>compgen -G <span style="color:#e6db74">&#34;</span>$HOME<span style="color:#e6db74">/Downloads/kiwix/</span>$pat<span style="color:#e6db74">&#34;</span> | head -1<span style="color:#66d9ef">)</span>
+</span></span><span style="display:flex;"><span>    <span style="color:#f92672">[[</span> -n <span style="color:#e6db74">&#34;</span>$found<span style="color:#e6db74">&#34;</span> <span style="color:#f92672">]]</span> <span style="color:#f92672">&amp;&amp;</span> zim<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;</span>$found<span style="color:#e6db74">&#34;</span>
+</span></span><span style="display:flex;"><span>  <span style="color:#66d9ef">fi</span>
+</span></span><span style="display:flex;"><span>  <span style="color:#66d9ef">if</span> <span style="color:#f92672">[[</span> ! -f <span style="color:#e6db74">&#34;</span>$zim<span style="color:#e6db74">&#34;</span> <span style="color:#f92672">]]</span>; <span style="color:#66d9ef">then</span>
+</span></span><span style="display:flex;"><span>    echo <span style="color:#e6db74">&#34;No encuentro el archivo ZIM en </span>$HOME<span style="color:#e6db74">/Downloads/kiwix/ para </span>$lang<span style="color:#e6db74">.&#34;</span> &gt;&amp;<span style="color:#ae81ff">2</span>
+</span></span><span style="display:flex;"><span>    <span style="color:#66d9ef">return</span> <span style="color:#ae81ff">1</span>
 </span></span><span style="display:flex;"><span>  <span style="color:#66d9ef">fi</span>
 </span></span><span style="display:flex;"><span>
-</span></span><span style="display:flex;"><span>  first<span style="color:#f92672">=</span><span style="color:#66d9ef">$(</span>kiwix-search <span style="color:#e6db74">&#34;</span>$zim<span style="color:#e6db74">&#34;</span> <span style="color:#e6db74">&#34;</span>$query<span style="color:#e6db74">&#34;</span> 2&gt;/dev/null | head -1<span style="color:#66d9ef">)</span>
-</span></span><span style="display:flex;"><span>  <span style="color:#66d9ef">if</span> <span style="color:#f92672">[[</span> -z <span style="color:#e6db74">&#34;</span>$first<span style="color:#e6db74">&#34;</span> <span style="color:#f92672">]]</span>; <span style="color:#66d9ef">then</span>
+</span></span><span style="display:flex;"><span>  archive<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;</span><span style="color:#e6db74">${</span>zim##*/<span style="color:#e6db74">}</span><span style="color:#e6db74">&#34;</span>
+</span></span><span style="display:flex;"><span>  archive<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;</span><span style="color:#e6db74">${</span>archive%.zim<span style="color:#e6db74">}</span><span style="color:#e6db74">&#34;</span>
+</span></span><span style="display:flex;"><span>  log<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;</span>$logdir<span style="color:#e6db74">/kiwix-serve.log&#34;</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>  <span style="color:#75715e"># Levantar kiwix-serve sin sudo (puerto 8080) y sin ensuciar el job control</span>
+</span></span><span style="display:flex;"><span>  <span style="color:#66d9ef">if</span> ! curl -fsS --max-time <span style="color:#ae81ff">3</span> <span style="color:#e6db74">&#34;</span>$base<span style="color:#e6db74">/catalog/v2/entries&#34;</span> 2&gt;/dev/null | grep -qF <span style="color:#e6db74">&#34;/content/</span>$archive<span style="color:#e6db74">&#34;</span>; <span style="color:#66d9ef">then</span>
+</span></span><span style="display:flex;"><span>    pkill -u <span style="color:#e6db74">&#34;</span>$USER<span style="color:#e6db74">&#34;</span> -x kiwix-serve 2&gt;/dev/null
+</span></span><span style="display:flex;"><span>    <span style="color:#66d9ef">for</span> _ in <span style="color:#f92672">{</span>1..15<span style="color:#f92672">}</span>; <span style="color:#66d9ef">do</span>
+</span></span><span style="display:flex;"><span>      curl -fsS --max-time <span style="color:#ae81ff">1</span> <span style="color:#e6db74">&#34;</span>$base<span style="color:#e6db74">/catalog/v2/entries&#34;</span> &gt;/dev/null 2&gt;&amp;<span style="color:#ae81ff">1</span> <span style="color:#f92672">||</span> break
+</span></span><span style="display:flex;"><span>      sleep 0.2
+</span></span><span style="display:flex;"><span>    <span style="color:#66d9ef">done</span>
+</span></span><span style="display:flex;"><span>    mkdir -p <span style="color:#e6db74">&#34;</span>$logdir<span style="color:#e6db74">&#34;</span>
+</span></span><span style="display:flex;"><span>    <span style="color:#f92672">(</span> setsid kiwix-serve -i 127.0.0.1 -p <span style="color:#e6db74">&#34;</span>$port<span style="color:#e6db74">&#34;</span> <span style="color:#e6db74">&#34;</span><span style="color:#66d9ef">$(</span>dirname <span style="color:#e6db74">&#34;</span>$zim<span style="color:#e6db74">&#34;</span><span style="color:#66d9ef">)</span><span style="color:#e6db74">&#34;</span> &gt;<span style="color:#e6db74">&#34;</span>$log<span style="color:#e6db74">&#34;</span> 2&gt;&amp;<span style="color:#ae81ff">1</span> &lt;/dev/null &amp; <span style="color:#f92672">)</span>
+</span></span><span style="display:flex;"><span>    local ready<span style="color:#f92672">=</span><span style="color:#ae81ff">0</span>
+</span></span><span style="display:flex;"><span>    <span style="color:#66d9ef">for</span> _ in <span style="color:#f92672">{</span>1..40<span style="color:#f92672">}</span>; <span style="color:#66d9ef">do</span>
+</span></span><span style="display:flex;"><span>      <span style="color:#66d9ef">if</span> curl -fsS --max-time <span style="color:#ae81ff">2</span> <span style="color:#e6db74">&#34;</span>$base<span style="color:#e6db74">/catalog/v2/entries&#34;</span> 2&gt;/dev/null | grep -qF <span style="color:#e6db74">&#34;/content/</span>$archive<span style="color:#e6db74">&#34;</span>; <span style="color:#66d9ef">then</span>
+</span></span><span style="display:flex;"><span>        ready<span style="color:#f92672">=</span><span style="color:#ae81ff">1</span>
+</span></span><span style="display:flex;"><span>        break
+</span></span><span style="display:flex;"><span>      <span style="color:#66d9ef">fi</span>
+</span></span><span style="display:flex;"><span>      sleep 0.25
+</span></span><span style="display:flex;"><span>    <span style="color:#66d9ef">done</span>
+</span></span><span style="display:flex;"><span>    <span style="color:#66d9ef">if</span> <span style="color:#f92672">((</span> ! ready <span style="color:#f92672">))</span>; <span style="color:#66d9ef">then</span>
+</span></span><span style="display:flex;"><span>      echo <span style="color:#e6db74">&#34;Error: kiwix-serve no arrancó en </span>$base<span style="color:#e6db74">. Ultimas lineas de </span>$log<span style="color:#e6db74">:&#34;</span> &gt;&amp;<span style="color:#ae81ff">2</span>
+</span></span><span style="display:flex;"><span>      tail -n <span style="color:#ae81ff">5</span> <span style="color:#e6db74">&#34;</span>$log<span style="color:#e6db74">&#34;</span> &gt;&amp;<span style="color:#ae81ff">2</span>
+</span></span><span style="display:flex;"><span>      <span style="color:#66d9ef">return</span> <span style="color:#ae81ff">1</span>
+</span></span><span style="display:flex;"><span>    <span style="color:#66d9ef">fi</span>
+</span></span><span style="display:flex;"><span>  <span style="color:#66d9ef">fi</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>  <span style="color:#75715e"># 1) Titulo directo (1-5 ms): Mayuscula inicial y espacios por _</span>
+</span></span><span style="display:flex;"><span>  slug<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;</span><span style="color:#e6db74">${</span>query// /_<span style="color:#e6db74">}</span><span style="color:#e6db74">&#34;</span>
+</span></span><span style="display:flex;"><span>  slug<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;</span><span style="color:#e6db74">${</span>slug^<span style="color:#e6db74">}</span><span style="color:#e6db74">&#34;</span>
+</span></span><span style="display:flex;"><span>  enc<span style="color:#f92672">=</span><span style="color:#66d9ef">$(</span>printf <span style="color:#e6db74">&#39;%s&#39;</span> <span style="color:#e6db74">&#34;</span>$slug<span style="color:#e6db74">&#34;</span> | jq -sRr <span style="color:#e6db74">&#39;@uri | gsub(&#34;%2F&#34;; &#34;/&#34;)&#39;</span><span style="color:#66d9ef">)</span>
+</span></span><span style="display:flex;"><span>  http_code<span style="color:#f92672">=</span><span style="color:#66d9ef">$(</span>curl -s -o /dev/null --max-time <span style="color:#ae81ff">5</span> -w <span style="color:#e6db74">&#39;%{http_code}&#39;</span> <span style="color:#e6db74">&#34;</span>$base<span style="color:#e6db74">/content/</span>$archive<span style="color:#e6db74">/</span>$enc<span style="color:#e6db74">&#34;</span><span style="color:#66d9ef">)</span>
+</span></span><span style="display:flex;"><span>  <span style="color:#66d9ef">if</span> <span style="color:#f92672">[[</span> <span style="color:#e6db74">&#34;</span>$http_code<span style="color:#e6db74">&#34;</span> <span style="color:#f92672">==</span> <span style="color:#e6db74">&#34;200&#34;</span> <span style="color:#f92672">||</span> <span style="color:#e6db74">&#34;</span>$http_code<span style="color:#e6db74">&#34;</span> <span style="color:#f92672">=</span>~ ^30<span style="color:#f92672">[</span>1278<span style="color:#f92672">]</span>$ <span style="color:#f92672">]]</span>; <span style="color:#66d9ef">then</span>
+</span></span><span style="display:flex;"><span>    url<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;</span>$base<span style="color:#e6db74">/content/</span>$archive<span style="color:#e6db74">/</span>$enc<span style="color:#e6db74">&#34;</span>
+</span></span><span style="display:flex;"><span>  <span style="color:#66d9ef">else</span>
+</span></span><span style="display:flex;"><span>    url<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;&#34;</span>
+</span></span><span style="display:flex;"><span>  <span style="color:#66d9ef">fi</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>  <span style="color:#75715e"># 2) Sugerencias de titulo (~50 ms), prefiriendo coincidencia exacta</span>
+</span></span><span style="display:flex;"><span>  <span style="color:#66d9ef">if</span> <span style="color:#f92672">[[</span> -z <span style="color:#e6db74">&#34;</span>$url<span style="color:#e6db74">&#34;</span> <span style="color:#f92672">]]</span>; <span style="color:#66d9ef">then</span>
+</span></span><span style="display:flex;"><span>    term_enc<span style="color:#f92672">=</span><span style="color:#66d9ef">$(</span>printf <span style="color:#e6db74">&#39;%s&#39;</span> <span style="color:#e6db74">&#34;</span>$query<span style="color:#e6db74">&#34;</span> | jq -sRr @uri<span style="color:#66d9ef">)</span>
+</span></span><span style="display:flex;"><span>    best_path<span style="color:#f92672">=</span><span style="color:#66d9ef">$(</span>curl -fsS --max-time <span style="color:#ae81ff">5</span> <span style="color:#e6db74">&#34;</span>$base<span style="color:#e6db74">/suggest?term=</span>$term_enc<span style="color:#e6db74">&amp;content=</span>$archive<span style="color:#e6db74">&#34;</span> 2&gt;/dev/null |
+</span></span><span style="display:flex;"><span>      jq -r --arg q <span style="color:#e6db74">&#34;</span>$query<span style="color:#e6db74">&#34;</span> <span style="color:#e6db74">&#39;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">        [.[] | select(.path != null and .path != &#34;&#34;)]
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">        | (map(select((.value | ascii_downcase) == ($q | ascii_downcase))) + .)[0].path // empty
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">      &#39;</span> 2&gt;/dev/null<span style="color:#66d9ef">)</span>
+</span></span><span style="display:flex;"><span>    <span style="color:#66d9ef">if</span> <span style="color:#f92672">[[</span> -n <span style="color:#e6db74">&#34;</span>$best_path<span style="color:#e6db74">&#34;</span> <span style="color:#f92672">]]</span>; <span style="color:#66d9ef">then</span>
+</span></span><span style="display:flex;"><span>      enc<span style="color:#f92672">=</span><span style="color:#66d9ef">$(</span>printf <span style="color:#e6db74">&#39;%s&#39;</span> <span style="color:#e6db74">&#34;</span>$best_path<span style="color:#e6db74">&#34;</span> | jq -sRr <span style="color:#e6db74">&#39;@uri | gsub(&#34;%2F&#34;; &#34;/&#34;)&#39;</span><span style="color:#66d9ef">)</span>
+</span></span><span style="display:flex;"><span>      url<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;</span>$base<span style="color:#e6db74">/content/</span>$archive<span style="color:#e6db74">/</span>$enc<span style="color:#e6db74">&#34;</span>
+</span></span><span style="display:flex;"><span>    <span style="color:#66d9ef">fi</span>
+</span></span><span style="display:flex;"><span>  <span style="color:#66d9ef">fi</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>  <span style="color:#75715e"># 3) Busqueda fulltext via HTTP como ultimo recurso</span>
+</span></span><span style="display:flex;"><span>  <span style="color:#66d9ef">if</span> <span style="color:#f92672">[[</span> -z <span style="color:#e6db74">&#34;</span>$url<span style="color:#e6db74">&#34;</span> <span style="color:#f92672">]]</span>; <span style="color:#66d9ef">then</span>
+</span></span><span style="display:flex;"><span>    term_enc<span style="color:#f92672">=</span><span style="color:#66d9ef">$(</span>printf <span style="color:#e6db74">&#39;%s&#39;</span> <span style="color:#e6db74">&#34;</span>$query<span style="color:#e6db74">&#34;</span> | jq -sRr @uri<span style="color:#66d9ef">)</span>
+</span></span><span style="display:flex;"><span>    href<span style="color:#f92672">=</span><span style="color:#66d9ef">$(</span>curl -fsS --max-time <span style="color:#ae81ff">12</span> <span style="color:#e6db74">&#34;</span>$base<span style="color:#e6db74">/search?pattern=</span>$term_enc<span style="color:#e6db74">&amp;content=</span>$archive<span style="color:#e6db74">&#34;</span> 2&gt;/dev/null |
+</span></span><span style="display:flex;"><span>      grep -m1 -oE <span style="color:#e6db74">&#34;href=\&#34;/content/</span>$archive<span style="color:#e6db74">/[^\&#34;]+\&#34;&#34;</span> | sed -E <span style="color:#e6db74">&#39;s/^href=&#34;([^&#34;]+)&#34;$/\1/&#39;</span><span style="color:#66d9ef">)</span>
+</span></span><span style="display:flex;"><span>    href<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;</span><span style="color:#e6db74">${</span>href//&amp;amp;/&amp;<span style="color:#e6db74">}</span><span style="color:#e6db74">&#34;</span>
+</span></span><span style="display:flex;"><span>    <span style="color:#f92672">[[</span> -n <span style="color:#e6db74">&#34;</span>$href<span style="color:#e6db74">&#34;</span> <span style="color:#f92672">]]</span> <span style="color:#f92672">&amp;&amp;</span> url<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;</span>$base$href<span style="color:#e6db74">&#34;</span>
+</span></span><span style="display:flex;"><span>  <span style="color:#66d9ef">fi</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>  <span style="color:#66d9ef">if</span> <span style="color:#f92672">[[</span> -z <span style="color:#e6db74">&#34;</span>$url<span style="color:#e6db74">&#34;</span> <span style="color:#f92672">]]</span>; <span style="color:#66d9ef">then</span>
 </span></span><span style="display:flex;"><span>    echo <span style="color:#e6db74">&#34;Sin resultados para: </span>$query<span style="color:#e6db74">&#34;</span>
 </span></span><span style="display:flex;"><span>    <span style="color:#66d9ef">return</span> <span style="color:#ae81ff">1</span>
 </span></span><span style="display:flex;"><span>  <span style="color:#66d9ef">fi</span>
 </span></span><span style="display:flex;"><span>
-</span></span><span style="display:flex;"><span>  slug<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;</span><span style="color:#e6db74">${</span>first// /_<span style="color:#e6db74">}</span><span style="color:#e6db74">&#34;</span>
-</span></span><span style="display:flex;"><span>  enc<span style="color:#f92672">=</span><span style="color:#66d9ef">$(</span>printf <span style="color:#e6db74">&#39;%s&#39;</span> <span style="color:#e6db74">&#34;</span>$slug<span style="color:#e6db74">&#34;</span> | jq -sRr @uri<span style="color:#66d9ef">)</span>
-</span></span><span style="display:flex;"><span>  url<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;</span>$base<span style="color:#e6db74">/content/</span>$archive<span style="color:#e6db74">/</span>$enc<span style="color:#e6db74">&#34;</span>
+</span></span><span style="display:flex;"><span>  <span style="color:#75715e"># Descargar HTML (resolviendo redirecciones) y determinar titulo real</span>
+</span></span><span style="display:flex;"><span>  mkdir -p <span style="color:#e6db74">&#34;</span>$logdir<span style="color:#e6db74">&#34;</span> <span style="color:#e6db74">&#34;</span>$HOME<span style="color:#e6db74">/.cache/wiki-audio/</span>$lang<span style="color:#e6db74">&#34;</span>
+</span></span><span style="display:flex;"><span>  html_tmp<span style="color:#f92672">=</span><span style="color:#66d9ef">$(</span>mktemp <span style="color:#e6db74">&#34;</span>$logdir<span style="color:#e6db74">/.html.XXXXXX&#34;</span><span style="color:#66d9ef">)</span> <span style="color:#f92672">||</span> <span style="color:#66d9ef">return</span> <span style="color:#ae81ff">1</span>
+</span></span><span style="display:flex;"><span>  final_url<span style="color:#f92672">=</span><span style="color:#66d9ef">$(</span>curl -fsSL --max-time <span style="color:#ae81ff">30</span> -w <span style="color:#e6db74">&#39;%{url_effective}&#39;</span> -o <span style="color:#e6db74">&#34;</span>$html_tmp<span style="color:#e6db74">&#34;</span> <span style="color:#e6db74">&#34;</span>$url<span style="color:#e6db74">&#34;</span><span style="color:#66d9ef">)</span> <span style="color:#f92672">||</span> <span style="color:#f92672">{</span>
+</span></span><span style="display:flex;"><span>    rm -f <span style="color:#e6db74">&#34;</span>$html_tmp<span style="color:#e6db74">&#34;</span>
+</span></span><span style="display:flex;"><span>    echo <span style="color:#e6db74">&#34;No se pudo abrir: </span>$url<span style="color:#e6db74">&#34;</span> &gt;&amp;<span style="color:#ae81ff">2</span>
+</span></span><span style="display:flex;"><span>    <span style="color:#66d9ef">return</span> <span style="color:#ae81ff">1</span>
+</span></span><span style="display:flex;"><span>  <span style="color:#f92672">}</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>  slug_raw<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;</span><span style="color:#e6db74">${</span>final_url##*/<span style="color:#e6db74">}</span><span style="color:#e6db74">&#34;</span>
+</span></span><span style="display:flex;"><span>  slug<span style="color:#f92672">=</span><span style="color:#66d9ef">$(</span>python3 -c <span style="color:#e6db74">&#39;import sys,urllib.parse; print(urllib.parse.unquote(sys.argv[1]))&#39;</span> <span style="color:#e6db74">&#34;</span>$slug_raw<span style="color:#e6db74">&#34;</span><span style="color:#66d9ef">)</span>
+</span></span><span style="display:flex;"><span>  title<span style="color:#f92672">=</span><span style="color:#66d9ef">$(</span>python3 -c <span style="color:#e6db74">&#39;
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">import html, re, sys
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">s = open(sys.argv[1], encoding=&#34;utf-8&#34;, errors=&#34;replace&#34;).read()
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">m = re.search(r&#34;&lt;title&gt;(.*?)&lt;/title&gt;&#34;, s, re.S | re.I)
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">print(html.unescape(m.group(1)).strip() if m else &#34;&#34;)
+</span></span></span><span style="display:flex;"><span><span style="color:#e6db74">&#39;</span> <span style="color:#e6db74">&#34;</span>$html_tmp<span style="color:#e6db74">&#34;</span><span style="color:#66d9ef">)</span>
+</span></span><span style="display:flex;"><span>  first<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;</span><span style="color:#e6db74">${</span>title<span style="color:#66d9ef">:-</span><span style="color:#e6db74">${</span>slug//_/ <span style="color:#e6db74">}}</span><span style="color:#e6db74">&#34;</span>
 </span></span><span style="display:flex;"><span>
 </span></span><span style="display:flex;"><span>  dir<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;</span>$HOME<span style="color:#e6db74">/.cache/wiki-audio/</span>$lang<span style="color:#e6db74">&#34;</span>
-</span></span><span style="display:flex;"><span>  mkdir -p <span style="color:#e6db74">&#34;</span>$dir<span style="color:#e6db74">&#34;</span>
 </span></span><span style="display:flex;"><span>  key<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;</span><span style="color:#e6db74">${</span>slug//[^[:alnum:]_-]/_<span style="color:#e6db74">}</span><span style="color:#e6db74">&#34;</span>
-</span></span><span style="display:flex;"><span>  key<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;</span><span style="color:#e6db74">${</span>key:0:72<span style="color:#e6db74">}</span><span style="color:#e6db74">&#34;</span>
+</span></span><span style="display:flex;"><span>  key<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;</span><span style="color:#e6db74">${</span>key:0:60<span style="color:#e6db74">}</span><span style="color:#e6db74">-</span><span style="color:#66d9ef">$(</span>printf <span style="color:#e6db74">&#39;%s&#39;</span> <span style="color:#e6db74">&#34;</span>$slug<span style="color:#e6db74">&#34;</span> | sha1sum | cut -c1-8<span style="color:#66d9ef">)</span><span style="color:#e6db74">&#34;</span>
 </span></span><span style="display:flex;"><span>  txt<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;</span>$dir<span style="color:#e6db74">/</span>$key<span style="color:#e6db74">.txt&#34;</span>
 </span></span><span style="display:flex;"><span>  wav<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;</span>$dir<span style="color:#e6db74">/</span>$key<span style="color:#e6db74">.wav&#34;</span>
 </span></span><span style="display:flex;"><span>
 </span></span><span style="display:flex;"><span>  <span style="color:#66d9ef">if</span> <span style="color:#f92672">[[</span> ! -s <span style="color:#e6db74">&#34;</span>$txt<span style="color:#e6db74">&#34;</span> <span style="color:#f92672">]]</span>; <span style="color:#66d9ef">then</span>
 </span></span><span style="display:flex;"><span>    echo <span style="color:#e6db74">&#34;Extrayendo texto: </span>$first<span style="color:#e6db74">&#34;</span>
-</span></span><span style="display:flex;"><span>    curl -sL <span style="color:#e6db74">&#34;</span>$url<span style="color:#e6db74">&#34;</span> | wiki-prose &gt; <span style="color:#e6db74">&#34;</span>$txt<span style="color:#e6db74">.tmp&#34;</span> <span style="color:#f92672">||</span> <span style="color:#66d9ef">return</span> <span style="color:#ae81ff">1</span>
+</span></span><span style="display:flex;"><span>    wiki-prose &lt; <span style="color:#e6db74">&#34;</span>$html_tmp<span style="color:#e6db74">&#34;</span> &gt; <span style="color:#e6db74">&#34;</span>$txt<span style="color:#e6db74">.tmp&#34;</span>
 </span></span><span style="display:flex;"><span>    <span style="color:#66d9ef">if</span> <span style="color:#f92672">[[</span> ! -s <span style="color:#e6db74">&#34;</span>$txt<span style="color:#e6db74">.tmp&#34;</span> <span style="color:#f92672">]]</span>; <span style="color:#66d9ef">then</span>
-</span></span><span style="display:flex;"><span>      echo <span style="color:#e6db74">&#34;No se pudo extraer el texto de: </span>$url<span style="color:#e6db74">&#34;</span>
+</span></span><span style="display:flex;"><span>      rm -f <span style="color:#e6db74">&#34;</span>$html_tmp<span style="color:#e6db74">&#34;</span> <span style="color:#e6db74">&#34;</span>$txt<span style="color:#e6db74">.tmp&#34;</span>
+</span></span><span style="display:flex;"><span>      echo <span style="color:#e6db74">&#34;No se pudo extraer el texto de: </span>$final_url<span style="color:#e6db74">&#34;</span> &gt;&amp;<span style="color:#ae81ff">2</span>
 </span></span><span style="display:flex;"><span>      <span style="color:#66d9ef">return</span> <span style="color:#ae81ff">1</span>
 </span></span><span style="display:flex;"><span>    <span style="color:#66d9ef">fi</span>
 </span></span><span style="display:flex;"><span>    mv <span style="color:#e6db74">&#34;</span>$txt<span style="color:#e6db74">.tmp&#34;</span> <span style="color:#e6db74">&#34;</span>$txt<span style="color:#e6db74">&#34;</span>
 </span></span><span style="display:flex;"><span>  <span style="color:#66d9ef">fi</span>
+</span></span><span style="display:flex;"><span>  rm -f <span style="color:#e6db74">&#34;</span>$html_tmp<span style="color:#e6db74">&#34;</span>
+</span></span><span style="display:flex;"><span>  url<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;</span>$final_url<span style="color:#e6db74">&#34;</span>
 </span></span><span style="display:flex;"><span>
 </span></span><span style="display:flex;"><span>  <span style="color:#66d9ef">if</span> <span style="color:#f92672">[[</span> ! -s <span style="color:#e6db74">&#34;</span>$wav<span style="color:#e6db74">&#34;</span> <span style="color:#f92672">]]</span>; <span style="color:#66d9ef">then</span>
-</span></span><span style="display:flex;"><span>    echo <span style="color:#e6db74">&#34;Generando audio (</span>$engine<span style="color:#e6db74">)... puede tardar un momento&#34;</span>
+</span></span><span style="display:flex;"><span>    echo <span style="color:#e6db74">&#34;Generando audio (</span>$engine<span style="color:#e6db74">)... puede tardar un momento (queda en caché)&#34;</span>
 </span></span><span style="display:flex;"><span>    <span style="color:#66d9ef">case</span> <span style="color:#e6db74">&#34;</span>$engine<span style="color:#e6db74">&#34;</span> in
 </span></span><span style="display:flex;"><span>      ng-es<span style="color:#f92672">)</span> espeak-ng -v es -f <span style="color:#e6db74">&#34;</span>$txt<span style="color:#e6db74">&#34;</span> -w <span style="color:#e6db74">&#34;</span>$wav<span style="color:#e6db74">.tmp&#34;</span> ;;
-</span></span><span style="display:flex;"><span>      espeak<span style="color:#f92672">)</span> espeak -f <span style="color:#e6db74">&#34;</span>$txt<span style="color:#e6db74">&#34;</span> -w <span style="color:#e6db74">&#34;</span>$wav<span style="color:#e6db74">.tmp&#34;</span> ;;
+</span></span><span style="display:flex;"><span>      espeak<span style="color:#f92672">)</span>
+</span></span><span style="display:flex;"><span>        <span style="color:#66d9ef">if</span> command -v espeak &gt;/dev/null 2&gt;&amp;1; <span style="color:#66d9ef">then</span>
+</span></span><span style="display:flex;"><span>          espeak -f <span style="color:#e6db74">&#34;</span>$txt<span style="color:#e6db74">&#34;</span> -w <span style="color:#e6db74">&#34;</span>$wav<span style="color:#e6db74">.tmp&#34;</span>
+</span></span><span style="display:flex;"><span>        <span style="color:#66d9ef">else</span>
+</span></span><span style="display:flex;"><span>          espeak-ng -v en -f <span style="color:#e6db74">&#34;</span>$txt<span style="color:#e6db74">&#34;</span> -w <span style="color:#e6db74">&#34;</span>$wav<span style="color:#e6db74">.tmp&#34;</span>
+</span></span><span style="display:flex;"><span>        <span style="color:#66d9ef">fi</span> ;;
 </span></span><span style="display:flex;"><span>    <span style="color:#66d9ef">esac</span>
 </span></span><span style="display:flex;"><span>    <span style="color:#66d9ef">if</span> <span style="color:#f92672">[[</span> ! -s <span style="color:#e6db74">&#34;</span>$wav<span style="color:#e6db74">.tmp&#34;</span> <span style="color:#f92672">]]</span>; <span style="color:#66d9ef">then</span>
-</span></span><span style="display:flex;"><span>      echo <span style="color:#e6db74">&#34;Error generando el audio.&#34;</span>
+</span></span><span style="display:flex;"><span>      rm -f <span style="color:#e6db74">&#34;</span>$wav<span style="color:#e6db74">.tmp&#34;</span>
+</span></span><span style="display:flex;"><span>      echo <span style="color:#e6db74">&#34;Error generando el audio.&#34;</span> &gt;&amp;<span style="color:#ae81ff">2</span>
 </span></span><span style="display:flex;"><span>      <span style="color:#66d9ef">return</span> <span style="color:#ae81ff">1</span>
 </span></span><span style="display:flex;"><span>    <span style="color:#66d9ef">fi</span>
 </span></span><span style="display:flex;"><span>    mv <span style="color:#e6db74">&#34;</span>$wav<span style="color:#e6db74">.tmp&#34;</span> <span style="color:#e6db74">&#34;</span>$wav<span style="color:#e6db74">&#34;</span>
@@ -1059,31 +1235,37 @@ end</p>
 </span></span><span style="display:flex;"><span>
 </span></span><span style="display:flex;"><span>  sock<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;/tmp/wiki-mpv-</span>$USER<span style="color:#e6db74">.sock&#34;</span>
 </span></span><span style="display:flex;"><span>  <span style="color:#66d9ef">if</span> <span style="color:#f92672">[[</span> -S <span style="color:#e6db74">&#34;</span>$sock<span style="color:#e6db74">&#34;</span> <span style="color:#f92672">]]</span>; <span style="color:#66d9ef">then</span>
-</span></span><span style="display:flex;"><span>    printf <span style="color:#e6db74">&#39;%s\n&#39;</span> <span style="color:#e6db74">&#39;{&#34;command&#34;:[&#34;quit&#34;]}&#39;</span> | ncat -U <span style="color:#e6db74">&#34;</span>$sock<span style="color:#e6db74">&#34;</span> 2&gt;/dev/null
+</span></span><span style="display:flex;"><span>    printf <span style="color:#e6db74">&#39;%s\n&#39;</span> <span style="color:#e6db74">&#39;{&#34;command&#34;:[&#34;quit&#34;]}&#39;</span> | ncat -U <span style="color:#e6db74">&#34;</span>$sock<span style="color:#e6db74">&#34;</span> &gt;/dev/null 2&gt;&amp;<span style="color:#ae81ff">1</span>
+</span></span><span style="display:flex;"><span>    <span style="color:#66d9ef">for</span> _ in <span style="color:#f92672">{</span>1..10<span style="color:#f92672">}</span>; <span style="color:#66d9ef">do</span>
+</span></span><span style="display:flex;"><span>      <span style="color:#f92672">[[</span> -S <span style="color:#e6db74">&#34;</span>$sock<span style="color:#e6db74">&#34;</span> <span style="color:#f92672">]]</span> <span style="color:#f92672">||</span> break
+</span></span><span style="display:flex;"><span>      sleep 0.1
+</span></span><span style="display:flex;"><span>    <span style="color:#66d9ef">done</span>
 </span></span><span style="display:flex;"><span>    rm -f <span style="color:#e6db74">&#34;</span>$sock<span style="color:#e6db74">&#34;</span>
 </span></span><span style="display:flex;"><span>  <span style="color:#66d9ef">fi</span>
 </span></span><span style="display:flex;"><span>
-</span></span><span style="display:flex;"><span>  mpv --input-ipc-server<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;</span>$sock<span style="color:#e6db74">&#34;</span> --input-terminal<span style="color:#f92672">=</span>no --no-video --pause <span style="color:#ae81ff">\
-</span></span></span><span style="display:flex;"><span>    <span style="color:#e6db74">&#34;</span>$wav<span style="color:#e6db74">&#34;</span> &lt;/dev/null &gt;/dev/null 2&gt;&amp;<span style="color:#ae81ff">1</span> &amp;
+</span></span><span style="display:flex;"><span>  <span style="color:#f92672">(</span> mpv --input-ipc-server<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;</span>$sock<span style="color:#e6db74">&#34;</span> --input-terminal<span style="color:#f92672">=</span>no --no-video --pause <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>      <span style="color:#e6db74">&#34;</span>$wav<span style="color:#e6db74">&#34;</span> &lt;/dev/null &gt;/dev/null 2&gt;&amp;<span style="color:#ae81ff">1</span> &amp; <span style="color:#f92672">)</span>
 </span></span><span style="display:flex;"><span>  <span style="color:#66d9ef">for</span> _ in <span style="color:#f92672">{</span>1..20<span style="color:#f92672">}</span>; <span style="color:#66d9ef">do</span>
 </span></span><span style="display:flex;"><span>    <span style="color:#f92672">[[</span> -S <span style="color:#e6db74">&#34;</span>$sock<span style="color:#e6db74">&#34;</span> <span style="color:#f92672">]]</span> <span style="color:#f92672">&amp;&amp;</span> break
 </span></span><span style="display:flex;"><span>    sleep 0.2
 </span></span><span style="display:flex;"><span>  <span style="color:#66d9ef">done</span>
 </span></span><span style="display:flex;"><span>
-</span></span><span style="display:flex;"><span>  printf <span style="color:#e6db74">&#39;\n  %s\n  Audio: %s\n  F12 = play/pausa   F11/F10 o prefix+←/→ = ±10s   F9/F8 o prefix+↑/↓ = velocidad   wiki-audio-ctl stop = detener\n\n&#39;</span> <span style="color:#e6db74">&#34;</span>$first<span style="color:#e6db74">&#34;</span> <span style="color:#e6db74">&#34;</span>$wav<span style="color:#e6db74">&#34;</span>
+</span></span><span style="display:flex;"><span>  printf <span style="color:#e6db74">&#39;\n  %s\n  URL: %s\n  Audio: %s (inicia en pausa)\n&#39;</span> <span style="color:#e6db74">&#34;</span>$first<span style="color:#e6db74">&#34;</span> <span style="color:#e6db74">&#34;</span>$url<span style="color:#e6db74">&#34;</span> <span style="color:#e6db74">&#34;</span>$wav<span style="color:#e6db74">&#34;</span>
+</span></span><span style="display:flex;"><span>  printf <span style="color:#e6db74">&#39;  F12 = play/pausa   wiki-audio = play/pausa   wikistop = detener\n&#39;</span>
+</span></span><span style="display:flex;"><span>  printf <span style="color:#e6db74">&#39;  wikiback / wikifwd [seg] = atras/adelante   wikifast / wikislow = velocidad   wikinormal = 1x\n\n&#39;</span>
 </span></span><span style="display:flex;"><span>  w3m <span style="color:#e6db74">&#34;</span>$url<span style="color:#e6db74">&#34;</span>
 </span></span><span style="display:flex;"><span><span style="color:#f92672">}</span>
 </span></span><span style="display:flex;"><span>
 </span></span><span style="display:flex;"><span>wikiesp<span style="color:#f92672">()</span> <span style="color:#f92672">{</span>
 </span></span><span style="display:flex;"><span>  _wiki_leer es <span style="color:#ae81ff">\
-</span></span></span><span style="display:flex;"><span>    <span style="color:#e6db74">&#34;/home/esotericwarfare/Downloads/kiwix/wikipedia_es_all_maxi_2026-10.zim&#34;</span> <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>    <span style="color:#e6db74">&#34;</span>$HOME<span style="color:#e6db74">/Downloads/kiwix/wikipedia_es_all_maxi_2026-10.zim&#34;</span> <span style="color:#ae81ff">\
 </span></span></span><span style="display:flex;"><span>    <span style="color:#e6db74">&#34;wikipedia_es_all_maxi_2026-10&#34;</span> ng-es <span style="color:#e6db74">&#34;</span>$@<span style="color:#e6db74">&#34;</span>
 </span></span><span style="display:flex;"><span><span style="color:#f92672">}</span>
 </span></span><span style="display:flex;"><span>
 </span></span><span style="display:flex;"><span>wikip<span style="color:#f92672">()</span> <span style="color:#f92672">{</span>
 </span></span><span style="display:flex;"><span>  _wiki_leer en <span style="color:#ae81ff">\
-</span></span></span><span style="display:flex;"><span>    <span style="color:#e6db74">&#34;/home/esotericwarfare/Downloads/kiwix/wikipedia_en_all_nopic_2026-06.zim&#34;</span> <span style="color:#ae81ff">\
-</span></span></span><span style="display:flex;"><span>    <span style="color:#e6db74">&#34;wikipedia_en_all_nopic_2026-06&#34;</span> espeak <span style="color:#e6db74">&#34;</span>$@<span style="color:#e6db74">&#34;</span>
+</span></span></span><span style="display:flex;"><span>    <span style="color:#e6db74">&#34;</span>$HOME<span style="color:#e6db74">/Downloads/kiwix/wikipedia_en_all_maxi_2026-06.zim&#34;</span> <span style="color:#ae81ff">\
+</span></span></span><span style="display:flex;"><span>    <span style="color:#e6db74">&#34;wikipedia_en_all_maxi_2026-06&#34;</span> espeak <span style="color:#e6db74">&#34;</span>$@<span style="color:#e6db74">&#34;</span>
 </span></span><span style="display:flex;"><span><span style="color:#f92672">}</span>
 </span></span><span style="display:flex;"><span>
 </span></span><span style="display:flex;"><span>alias wiki-audio<span style="color:#f92672">=</span><span style="color:#e6db74">&#39;wiki-audio-ctl&#39;</span>
@@ -1094,9 +1276,67 @@ end</p>
 </span></span><span style="display:flex;"><span>alias wikislow<span style="color:#f92672">=</span><span style="color:#e6db74">&#39;wiki-audio-ctl slower&#39;</span>
 </span></span><span style="display:flex;"><span>alias wikispeed<span style="color:#f92672">=</span><span style="color:#e6db74">&#39;wiki-audio-ctl speed&#39;</span>
 </span></span><span style="display:flex;"><span>alias wikinormal<span style="color:#f92672">=</span><span style="color:#e6db74">&#39;wiki-audio-ctl reset&#39;</span>
-</span></span></code></pre></div><p>El controlador se comunica con <code>mpv</code> por el socket IPC en
-<code>/tmp/wiki-mpv-$USER.sock</code>. Guardalo en <code>~/.local/bin/wiki-audio-ctl</code> y
-recordá <code>chmod +x</code>:</p>
+</span></span></code></pre></div><h3 id="localbinwiki-prose-extraer-solo-la-prosa-del-artículo"><code>~/.local/bin/wiki-prose</code> (extraer solo la prosa del artículo)</h3>
+<p><code>w3m -dump</code> incluye infobox, referencias y menús, y en los ZIM modernos (HTML Parsoid) el CSS viene inline en <code>&lt;style&gt;</code>. Este parser con la stdlib de Python se queda con los <code>&lt;p&gt;</code> dentro de <code>#mw-content-text</code> / <code>mw-parser-output</code>, saltea <code>script</code>, <code>style</code>, <code>sup</code>, <code>table</code> y <code>figure</code>, y lleva una pila de <code>&lt;div&gt;</code> (<code>divstack</code>) para no perder los párrafos después del primer <code>&lt;div&gt;</code> anidado.</p>
+<p>Guardalo en <code>~/.local/bin/wiki-prose</code> y hacele <code>chmod +x</code>:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#75715e">#!/usr/bin/env python3</span>
+</span></span><span style="display:flex;"><span><span style="color:#f92672">import</span> re
+</span></span><span style="display:flex;"><span><span style="color:#f92672">import</span> sys
+</span></span><span style="display:flex;"><span><span style="color:#f92672">from</span> html.parser <span style="color:#f92672">import</span> HTMLParser
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#66d9ef">class</span> <span style="color:#a6e22e">Prose</span>(HTMLParser):
+</span></span><span style="display:flex;"><span>    <span style="color:#66d9ef">def</span> <span style="color:#a6e22e">__init__</span>(self):
+</span></span><span style="display:flex;"><span>        super()<span style="color:#f92672">.</span><span style="color:#a6e22e">__init__</span>(convert_charrefs<span style="color:#f92672">=</span><span style="color:#66d9ef">True</span>)
+</span></span><span style="display:flex;"><span>        self<span style="color:#f92672">.</span>divstack <span style="color:#f92672">=</span> []
+</span></span><span style="display:flex;"><span>        self<span style="color:#f92672">.</span>in_content <span style="color:#f92672">=</span> <span style="color:#ae81ff">0</span>
+</span></span><span style="display:flex;"><span>        self<span style="color:#f92672">.</span>in_p <span style="color:#f92672">=</span> <span style="color:#ae81ff">0</span>
+</span></span><span style="display:flex;"><span>        self<span style="color:#f92672">.</span>skip <span style="color:#f92672">=</span> {}
+</span></span><span style="display:flex;"><span>        self<span style="color:#f92672">.</span>buf <span style="color:#f92672">=</span> []
+</span></span><span style="display:flex;"><span>        self<span style="color:#f92672">.</span>out <span style="color:#f92672">=</span> []
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>    <span style="color:#66d9ef">def</span> <span style="color:#a6e22e">handle_starttag</span>(self, tag, attrs):
+</span></span><span style="display:flex;"><span>        attrs <span style="color:#f92672">=</span> dict(attrs)
+</span></span><span style="display:flex;"><span>        <span style="color:#66d9ef">if</span> tag <span style="color:#f92672">in</span> (<span style="color:#e6db74">&#34;script&#34;</span>, <span style="color:#e6db74">&#34;style&#34;</span>, <span style="color:#e6db74">&#34;sup&#34;</span>, <span style="color:#e6db74">&#34;table&#34;</span>, <span style="color:#e6db74">&#34;figure&#34;</span>):
+</span></span><span style="display:flex;"><span>            self<span style="color:#f92672">.</span>skip[tag] <span style="color:#f92672">=</span> self<span style="color:#f92672">.</span>skip<span style="color:#f92672">.</span>get(tag, <span style="color:#ae81ff">0</span>) <span style="color:#f92672">+</span> <span style="color:#ae81ff">1</span>
+</span></span><span style="display:flex;"><span>        <span style="color:#66d9ef">if</span> tag <span style="color:#f92672">==</span> <span style="color:#e6db74">&#34;div&#34;</span>:
+</span></span><span style="display:flex;"><span>            cls <span style="color:#f92672">=</span> attrs<span style="color:#f92672">.</span>get(<span style="color:#e6db74">&#34;class&#34;</span>) <span style="color:#f92672">or</span> <span style="color:#e6db74">&#34;&#34;</span>
+</span></span><span style="display:flex;"><span>            is_content <span style="color:#f92672">=</span> attrs<span style="color:#f92672">.</span>get(<span style="color:#e6db74">&#34;id&#34;</span>) <span style="color:#f92672">==</span> <span style="color:#e6db74">&#34;mw-content-text&#34;</span> <span style="color:#f92672">or</span> <span style="color:#e6db74">&#34;mw-parser-output&#34;</span> <span style="color:#f92672">in</span> cls
+</span></span><span style="display:flex;"><span>            self<span style="color:#f92672">.</span>divstack<span style="color:#f92672">.</span>append(is_content)
+</span></span><span style="display:flex;"><span>            self<span style="color:#f92672">.</span>in_content <span style="color:#f92672">+=</span> is_content
+</span></span><span style="display:flex;"><span>        <span style="color:#66d9ef">if</span> tag <span style="color:#f92672">==</span> <span style="color:#e6db74">&#34;p&#34;</span> <span style="color:#f92672">and</span> self<span style="color:#f92672">.</span>in_content <span style="color:#f92672">and</span> <span style="color:#f92672">not</span> any(self<span style="color:#f92672">.</span>skip<span style="color:#f92672">.</span>values()):
+</span></span><span style="display:flex;"><span>            self<span style="color:#f92672">.</span>in_p <span style="color:#f92672">=</span> <span style="color:#ae81ff">1</span>
+</span></span><span style="display:flex;"><span>            self<span style="color:#f92672">.</span>buf <span style="color:#f92672">=</span> [<span style="color:#e6db74">&#34;</span><span style="color:#ae81ff">\n</span><span style="color:#e6db74">&#34;</span>]
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>    <span style="color:#66d9ef">def</span> <span style="color:#a6e22e">handle_endtag</span>(self, tag):
+</span></span><span style="display:flex;"><span>        <span style="color:#66d9ef">if</span> tag <span style="color:#f92672">in</span> self<span style="color:#f92672">.</span>skip <span style="color:#f92672">and</span> self<span style="color:#f92672">.</span>skip[tag]:
+</span></span><span style="display:flex;"><span>            self<span style="color:#f92672">.</span>skip[tag] <span style="color:#f92672">-=</span> <span style="color:#ae81ff">1</span>
+</span></span><span style="display:flex;"><span>        <span style="color:#66d9ef">if</span> tag <span style="color:#f92672">==</span> <span style="color:#e6db74">&#34;div&#34;</span> <span style="color:#f92672">and</span> self<span style="color:#f92672">.</span>divstack <span style="color:#f92672">and</span> self<span style="color:#f92672">.</span>divstack<span style="color:#f92672">.</span>pop():
+</span></span><span style="display:flex;"><span>            self<span style="color:#f92672">.</span>in_content <span style="color:#f92672">-=</span> <span style="color:#ae81ff">1</span>
+</span></span><span style="display:flex;"><span>        <span style="color:#66d9ef">if</span> tag <span style="color:#f92672">==</span> <span style="color:#e6db74">&#34;p&#34;</span> <span style="color:#f92672">and</span> self<span style="color:#f92672">.</span>in_p:
+</span></span><span style="display:flex;"><span>            self<span style="color:#f92672">.</span>out<span style="color:#f92672">.</span>append(<span style="color:#e6db74">&#34;&#34;</span><span style="color:#f92672">.</span>join(self<span style="color:#f92672">.</span>buf) <span style="color:#f92672">+</span> <span style="color:#e6db74">&#34;</span><span style="color:#ae81ff">\n</span><span style="color:#e6db74">&#34;</span>)
+</span></span><span style="display:flex;"><span>            self<span style="color:#f92672">.</span>in_p <span style="color:#f92672">=</span> <span style="color:#ae81ff">0</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>    <span style="color:#66d9ef">def</span> <span style="color:#a6e22e">handle_data</span>(self, data):
+</span></span><span style="display:flex;"><span>        <span style="color:#66d9ef">if</span> self<span style="color:#f92672">.</span>in_p <span style="color:#f92672">and</span> <span style="color:#f92672">not</span> any(self<span style="color:#f92672">.</span>skip<span style="color:#f92672">.</span>values()):
+</span></span><span style="display:flex;"><span>            self<span style="color:#f92672">.</span>buf<span style="color:#f92672">.</span>append(data)
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#66d9ef">def</span> <span style="color:#a6e22e">main</span>():
+</span></span><span style="display:flex;"><span>    parser <span style="color:#f92672">=</span> Prose()
+</span></span><span style="display:flex;"><span>    parser<span style="color:#f92672">.</span>feed(sys<span style="color:#f92672">.</span>stdin<span style="color:#f92672">.</span>read())
+</span></span><span style="display:flex;"><span>    text <span style="color:#f92672">=</span> <span style="color:#e6db74">&#34;&#34;</span><span style="color:#f92672">.</span>join(parser<span style="color:#f92672">.</span>out)
+</span></span><span style="display:flex;"><span>    text <span style="color:#f92672">=</span> re<span style="color:#f92672">.</span>sub(<span style="color:#e6db74">r</span><span style="color:#e6db74">&#34;\[\d+\]&#34;</span>, <span style="color:#e6db74">&#34;&#34;</span>, text)
+</span></span><span style="display:flex;"><span>    text <span style="color:#f92672">=</span> re<span style="color:#f92672">.</span>sub(<span style="color:#e6db74">r</span><span style="color:#e6db74">&#34;[ \t]+&#34;</span>, <span style="color:#e6db74">&#34; &#34;</span>, text)
+</span></span><span style="display:flex;"><span>    text <span style="color:#f92672">=</span> re<span style="color:#f92672">.</span>sub(<span style="color:#e6db74">r</span><span style="color:#e6db74">&#34;\n\s*\n+&#34;</span>, <span style="color:#e6db74">&#34;</span><span style="color:#ae81ff">\n\n</span><span style="color:#e6db74">&#34;</span>, text)<span style="color:#f92672">.</span>strip()
+</span></span><span style="display:flex;"><span>    <span style="color:#66d9ef">if</span> text:
+</span></span><span style="display:flex;"><span>        print(text)
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#66d9ef">if</span> __name__ <span style="color:#f92672">==</span> <span style="color:#e6db74">&#34;__main__&#34;</span>:
+</span></span><span style="display:flex;"><span>    main()
+</span></span></code></pre></div><h3 id="localbinwiki-audio-ctl-controlar-el-mpv-por-socket"><code>~/.local/bin/wiki-audio-ctl</code> (controlar el mpv por socket)</h3>
+<p>Se comunica con <code>mpv</code> por <code>/tmp/wiki-mpv-$USER.sock</code>. Guardalo en <code>~/.local/bin/wiki-audio-ctl</code> y hacele <code>chmod +x</code>:</p>
 <div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span><span style="color:#75715e">#!/usr/bin/env bash
 </span></span></span><span style="display:flex;"><span>sock<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;/tmp/wiki-mpv-</span>$USER<span style="color:#e6db74">.sock&#34;</span>
 </span></span><span style="display:flex;"><span>arg<span style="color:#f92672">=</span><span style="color:#e6db74">&#34;</span><span style="color:#e6db74">${</span>2<span style="color:#66d9ef">:-</span><span style="color:#e6db74">}</span><span style="color:#e6db74">&#34;</span>
@@ -1134,29 +1374,23 @@ recordá <code>chmod +x</code>:</p>
 </span></span><span style="display:flex;"><span>  echo <span style="color:#e6db74">&#34;No hay audio de wiki en reproducción.&#34;</span> &gt;&amp;<span style="color:#ae81ff">2</span>
 </span></span><span style="display:flex;"><span>  exit <span style="color:#ae81ff">1</span>
 </span></span><span style="display:flex;"><span><span style="color:#66d9ef">fi</span>
-</span></span><span style="display:flex;"><span>printf <span style="color:#e6db74">&#39;%s\n&#39;</span> <span style="color:#e6db74">&#34;</span>$cmd<span style="color:#e6db74">&#34;</span> | ncat -U <span style="color:#e6db74">&#34;</span>$sock<span style="color:#e6db74">&#34;</span> 2&gt;/dev/null | jq -r <span style="color:#e6db74">&#39;.error // empty&#39;</span> 2&gt;/dev/null
-</span></span></code></pre></div><p>Y en <code>~/.tmux.conf</code> los atajos (F13 no existe en tmux, por eso se usa F10):</p>
-<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span>bind-key -n F12 run-shell <span style="color:#e6db74">&#34;/home/esotericwarfare/.local/bin/wiki-audio-ctl toggle&#34;</span>
-</span></span><span style="display:flex;"><span>bind-key -n F11 run-shell <span style="color:#e6db74">&#34;/home/esotericwarfare/.local/bin/wiki-audio-ctl back 10&#34;</span>
-</span></span><span style="display:flex;"><span>bind-key -n F10 run-shell <span style="color:#e6db74">&#34;/home/esotericwarfare/.local/bin/wiki-audio-ctl fwd 10&#34;</span>
-</span></span><span style="display:flex;"><span>bind-key -n F9 run-shell <span style="color:#e6db74">&#34;/home/esotericwarfare/.local/bin/wiki-audio-ctl faster&#34;</span>
-</span></span><span style="display:flex;"><span>bind-key -n F8 run-shell <span style="color:#e6db74">&#34;/home/esotericwarfare/.local/bin/wiki-audio-ctl slower&#34;</span>
-</span></span><span style="display:flex;"><span>bind-key Left run-shell <span style="color:#e6db74">&#34;/home/esotericwarfare/.local/bin/wiki-audio-ctl back 10&#34;</span>
-</span></span><span style="display:flex;"><span>bind-key Right run-shell <span style="color:#e6db74">&#34;/home/esotericwarfare/.local/bin/wiki-audio-ctl fwd 10&#34;</span>
-</span></span><span style="display:flex;"><span>bind-key Up run-shell <span style="color:#e6db74">&#34;/home/esotericwarfare/.local/bin/wiki-audio-ctl faster&#34;</span>
-</span></span><span style="display:flex;"><span>bind-key Down run-shell <span style="color:#e6db74">&#34;/home/esotericwarfare/.local/bin/wiki-audio-ctl slower&#34;</span>
-</span></span></code></pre></div><h3 id="atajos">Atajos</h3>
-<ul>
-<li><code>F12</code>: play/pausa.</li>
-<li><code>F11</code> o <code>prefix+←</code>: atrás 10 segundos (<code>wikiback 30</code> desde la shell).</li>
-<li><code>F10</code> o <code>prefix+→</code>: adelante 10 segundos (<code>wikifwd 30</code> desde la shell).</li>
-<li><code>F9</code> o <code>prefix+↑</code>: acelerar 1.25x (<code>wikifast 2</code> desde la shell).</li>
-<li><code>F8</code> o <code>prefix+↓</code>: bajar 1.25x (<code>wikislow 2</code> desde la shell).</li>
-<li><code>wikispeed 1.5</code>: fija la velocidad en 1.5x (rango 0.1-10).</li>
-<li><code>wikinormal</code>: vuelve a 1x.</li>
-<li><code>wiki-audio-ctl seek 60</code>: salta al segundo 60 del WAV.</li>
-<li><code>wikistop</code>: detiene la reproducción.</li>
-</ul>
+</span></span><span style="display:flex;"><span>printf <span style="color:#e6db74">&#39;%s\n&#39;</span> <span style="color:#e6db74">&#34;</span>$cmd<span style="color:#e6db74">&#34;</span> | ncat -U <span style="color:#e6db74">&#34;</span>$sock<span style="color:#e6db74">&#34;</span> 2&gt;/dev/null | jq -r <span style="color:#e6db74">&#39;select(.error != null and .error != &#34;success&#34;) | .error&#39;</span> 2&gt;/dev/null
+</span></span></code></pre></div><h3 id="atajos-en-tmuxconf">Atajos en <code>~/.tmux.conf</code></h3>
+<p>Uso <code>$HOME</code> en vez de rutas hardcodeadas con el usuario, así funciona en cualquier máquina. (tmux expande <code>$HOME</code> solo.) F13 no existe en tmux, por eso el salto adelante es F10:</p>
+<div class="highlight"><pre tabindex="0" style="color:#f8f8f2;background-color:#272822;-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-bash" data-lang="bash"><span style="display:flex;"><span><span style="color:#75715e"># Atajos para el audio de Wikipedia offline (wikip / wikiesp)</span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># Sin prefix (funcionan mientras lees en w3m):</span>
+</span></span><span style="display:flex;"><span>bind-key -n F12 run-shell <span style="color:#e6db74">&#34;</span>$HOME<span style="color:#e6db74">/.local/bin/wiki-audio-ctl toggle&#34;</span>
+</span></span><span style="display:flex;"><span>bind-key -n F11 run-shell <span style="color:#e6db74">&#34;</span>$HOME<span style="color:#e6db74">/.local/bin/wiki-audio-ctl back 10&#34;</span>
+</span></span><span style="display:flex;"><span>bind-key -n F10 run-shell <span style="color:#e6db74">&#34;</span>$HOME<span style="color:#e6db74">/.local/bin/wiki-audio-ctl fwd 10&#34;</span>
+</span></span><span style="display:flex;"><span>bind-key -n F9  run-shell <span style="color:#e6db74">&#34;</span>$HOME<span style="color:#e6db74">/.local/bin/wiki-audio-ctl faster&#34;</span>
+</span></span><span style="display:flex;"><span>bind-key -n F8  run-shell <span style="color:#e6db74">&#34;</span>$HOME<span style="color:#e6db74">/.local/bin/wiki-audio-ctl slower&#34;</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#75715e"># Con prefix (prefijo + flechas):</span>
+</span></span><span style="display:flex;"><span>bind-key Left  run-shell <span style="color:#e6db74">&#34;</span>$HOME<span style="color:#e6db74">/.local/bin/wiki-audio-ctl back 10&#34;</span>
+</span></span><span style="display:flex;"><span>bind-key Right run-shell <span style="color:#e6db74">&#34;</span>$HOME<span style="color:#e6db74">/.local/bin/wiki-audio-ctl fwd 10&#34;</span>
+</span></span><span style="display:flex;"><span>bind-key Up    run-shell <span style="color:#e6db74">&#34;</span>$HOME<span style="color:#e6db74">/.local/bin/wiki-audio-ctl faster&#34;</span>
+</span></span><span style="display:flex;"><span>bind-key Down  run-shell <span style="color:#e6db74">&#34;</span>$HOME<span style="color:#e6db74">/.local/bin/wiki-audio-ctl slower&#34;</span>
+</span></span></code></pre></div><p>Post relacionado original: <a href="https://imlauera.github.io/wikipedia-audio-mpv">https://imlauera.github.io/wikipedia-audio-mpv</a> (ese post muestra la versión original con <code>sudo</code> y <code>kiwix-search</code> CLI; la versión corregida es la de acá arriba).</p>
 <h1 id="cambiar-el-color-de-la-tty">Cambiar el color de la TTY</h1>
 <h1 id="tema-de-color-global-en-todas-las-tty-arch-linux">Tema de color global en todas las TTY (Arch Linux)</h1>
 <p>Objetivo: que <strong>todas</strong> las consolas virtuales (<code>tty1</code>..<code>tty6</code>) usen el tema
